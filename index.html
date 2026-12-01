@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fetih: Konstantiniyye'den İslambol'a</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene-root"></div>
+
+  <!-- Başlangıç ekranı -->
+  <div id="title-screen" class="overlay">
+    <div class="title-card">
+      <div class="title-ornament">۞</div>
+      <h1>FETİH</h1>
+      <h2>Konstantiniyye'den İslambol'a</h2>
+      <p class="title-desc">
+        Yıl 1432. Edirne Sarayı'nda Sultan II. Murad'ın bir oğlu dünyaya geliyor: <b>Şehzade Mehmed</b>.
+        Babasının devletini yönet, oğlunu yetiştir, tahtı devret… Tarihi yeniden yaşa ya da kendi tarihini yaz.
+      </p>
+      <button id="btn-start" class="btn btn-gold btn-lg">Yeni Oyun</button>
+      <p class="title-hint">Sol tık: seç · Sağ tık / iki parmak: kaydır · Tekerlek / çimdik: yakınlaş</p>
+      <p class="title-version">Prototip v0.1</p>
+    </div>
+  </div>
+
+  <!-- Oyun arayüzü -->
+  <div id="hud" class="hidden">
+    <header id="topbar"></header>
+    <aside id="left-panel" class="panel"></aside>
+    <aside id="right-panel" class="panel hidden"></aside>
+    <footer id="bottombar"></footer>
+    <div id="toasts"></div>
+  </div>
+
+  <div id="modal" class="overlay hidden"></div>
+
+  <div id="loading" class="overlay">
+    <div class="loader"></div>
+    <p>Diyar hazırlanıyor…</p>
+  </div>
+
+  <script>
+    window.addEventListener('error', function (e) {
+      var l = document.querySelector('#loading p');
+      if (l) l.innerHTML = 'Bir hata oluştu: ' + (e.message || e) + '<br><small>İnternet bağlantınızı kontrol edin ve sayfayı bir yerel sunucu üzerinden açın (README).</small>';
+    });
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
