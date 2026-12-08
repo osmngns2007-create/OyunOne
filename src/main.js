@@ -25,24 +25,31 @@ const world = new World(document.getElementById('scene-root'), game, {
 await world.init();
 ui = new UI(game, world, clock);
 
-// Başlık ekranında Konstantiniyye çevresinde sinematik kamera turu
+// Başlık ekranında Konstantiniyye & Boğaz çevresinde sinematik kamera turu
+const [kx, kz] = game.city('konstantiniyye').pos;
 world.cinematic = (dt, t) => {
-  const a = t * 0.05 + 2.2;
-  world.controls.target.set(12, 1, 6);
-  world.camera.position.set(12 + Math.cos(a) * 34, 15 + Math.sin(t * 0.13) * 3, 6 + Math.sin(a) * 34);
+  const a = t * 0.055 + 1.85;
+  world.controls.target.set(kx + 2, 1.2, kz - 2);
+  world.camera.position.set(kx + 2 + Math.cos(a) * 34, 17 + Math.sin(t * 0.14) * 3, kz - 2 + Math.sin(a) * 34);
 };
 world.setNavy(game.s.navy);
+world.setRumeliHisari(game.s.rumeliHisari);
 
 // Oyun olayları → 3D dünya
-game.on('city', (id) => world.refreshCity(id));
+game.on('city', (id) => { world.refreshCity(id); world.refreshBorders(); });
 game.on('navy', () => world.setNavy(game.s.navy));
-game.on('change', () => world.setNavy(game.s.navy));
+game.on('change', () => {
+  world.setNavy(game.s.navy);
+  world.setRumeliHisari(game.s.rumeliHisari);
+});
 game.on('raid', ({ from, to, stateId }) => {
   world.marchArmy(from, to, stateId, 2).then((a) => world.removeObject(a, 900));
 });
 game.on('reload', () => {
   game.cities.forEach((c) => world.refreshCity(c.id));
+  world.refreshBorders();
   world.setNavy(game.s.navy);
+  world.setRumeliHisari(game.s.rumeliHisari);
   ui.select(null);
 });
 game.on('over', () => { clock.speed = 0; ui.render(); });

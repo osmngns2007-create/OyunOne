@@ -439,6 +439,10 @@ export class Game {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     this.state = JSON.parse(raw);
+    for (const c of this.state.cities) {
+      const ref = CITIES.find((x) => x.id === c.id);
+      if (ref) c.pos = ref.pos.slice();
+    }
     this.pending = [];
     this.emit('reload'); this.emit('change');
     this.toast('Kayıt yüklendi.', 'good');

@@ -1,6 +1,6 @@
 // ============================================================
-//  3D dünya: sahne, ışık, gökyüzü, arazi, deniz, bitki örtüsü,
-//  son işleme efektleri, kamera ve etkileşim
+//  3D dünya: sahne, ışık, gökyüzü, arazi, siyasi sınırlar,
+//  deniz, bitki örtüsü, Boğaz hisarları, etiketler, kamera
 // ============================================================
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -10,9 +10,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { MAP_W, MAP_H, buildHeightGrid, sampleHeight, paintTerrain } from './terrain.js';
+import {
+  MAP_W, MAP_H, loadTerrainData, loadTerrainTextures, sampleHeight, paintTerritoryOverlay,
+} from './terrain.js';
+import {
+  MAP_LABELS, RUMELI_HISARI_POS, ANADOLU_HISARI_POS, MARMARA_NAVY_CENTER,
+} from './geography.js';
 import { STATES } from './data.js';
-import { buildCityModel, buildArmy, buildShip, waveFlags } from './models.js';
+import {
+  buildCityModel, buildArmy, buildShip, buildRumeliHisari, buildAnadoluHisari, waveFlags,
+} from './models.js';
 import { createWater } from './water.js';
 import { SKY, createSky, skyEnvironment, createClouds, createBirds } from './atmosphere.js';
 import { createVegetation } from './vegetation.js';
@@ -26,7 +33,7 @@ export function getQuality() {
 }
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.9 }, uSat: { value: 1.1 } },
+  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.72 }, uSat: { value: 1.08 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse; uniform float uVignette; uniform float uSat; varying vec2 vUv;
@@ -34,7 +41,7 @@ const GradeShader = {
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(l), c.rgb, uSat);
-      c.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.05, 1.0, 0.93), smoothstep(0.05, 0.9, l));
+      c.rgb *= mix(vec3(0.95, 0.99, 1.05), vec3(1.04, 1.0, 0.94), smoothstep(0.05, 0.9, l));
       vec2 d = vUv - 0.5;
       c.rgb *= 1.0 - dot(d, d) * uVignette;
       gl_FragColor = c;
@@ -48,13 +55,16 @@ export class World {
     this.onSelect = onSelect || (() => {});
     this.status = onStatus || (() => {});
     this.quality = getQuality();
+    this.mapMode = 'hybrid'; // 'hybrid' | 'political' | 'terrain'
     this.cityNodes = {};
+    this.regionLabels = [];
     this.animations = [];
     this.ships = [];
     this.updatables = [];
+    this.rumeliNode = null;
     this.clock = new THREE.Clock();
     this.onFrame = null;
-    this.sunDir = new THREE.Vector3(-0.62, 0.52, -0.48).normalize();
+    this.sunDir = new THREE.Vector3(-0.62, 0.54, -0.52).normalize();
   }
 
   /** Ağır üretim adımlarını sırayla yapar; aralarda ekran güncellenir */
@@ -62,20 +72,22 @@ export class World {
     const tick = (msg) => { this.status(msg); return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
     await tick('Renderer hazırlanıyor…');
     this._initRenderer();
-    await tick('Arazi yükseltileri hesaplanıyor…');
-    buildHeightGrid();
-    await tick('Harita boyanıyor (nehirler, yollar, tarlalar)…');
-    this._buildTerrain();
+    await tick('Gerçek coğrafya ve yükseklik haritası yükleniyor…');
+    await loadTerrainData();
+    await tick('Yüksek çözünürlüklü arazi dokuları hazırlanıyor…');
+    await this._buildTerrain();
     await tick('Denizler ve gökyüzü…');
     this._buildSkyAndWater();
     await tick('Ormanlar dikiliyor…');
-    const veg = createVegetation({ count: this.quality === 'high' ? 15000 : 6000, shadows: this.quality === 'high' });
+    const veg = createVegetation({ count: this.quality === 'high' ? 16000 : 6500, shadows: this.quality === 'high' });
     this.scene.add(veg);
     this.scene.add(this.clouds = createClouds());
     this.scene.add(this.birds = createBirds());
     this.updatables.push(this.clouds, this.birds);
-    await tick('Şehirler kuruluyor…');
+    await tick('Şehirler ve hisarlar kuruluyor…');
     this._buildCities();
+    this._buildFortresses();
+    this._buildRegionLabels();
     this._buildSelection();
     this._initInput();
     this.renderer.setAnimationLoop(() => this._frame());
@@ -90,7 +102,7 @@ export class World {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.02;
     this.container.appendChild(this.renderer.domElement);
 
     this.labelRenderer = new CSS2DRenderer();
@@ -99,29 +111,30 @@ export class World {
     this.container.appendChild(this.labelRenderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.Fog(SKY.horizon, 170, 520);
+    this.scene.fog = new THREE.Fog(SKY.horizon, 210, 560);
 
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.3, 2000);
-    this.camera.position.set(-30, 95, 110);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.3, 2200);
+    this.camera.position.set(-15, 115, 125);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(-15, 0, 5);
+    this.controls.target.set(0, 0, 5);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = 1.3;
-    this.controls.minDistance = 7;
-    this.controls.maxDistance = 195;
+    this.controls.maxPolarAngle = 1.28;
+    this.controls.minDistance = 8;
+    this.controls.maxDistance = 240;
     this.controls.screenSpacePanning = false;
     this.controls.zoomSpeed = 1.2;
 
     // Işıklar
-    this.hemi = new THREE.HemisphereLight('#cfe0ee', '#6a5a3e', 0.45);
+    this.hemi = new THREE.HemisphereLight('#d4e4f4', '#6d5c40', 0.52);
     this.scene.add(this.hemi);
-    const sun = new THREE.DirectionalLight('#ffe0b5', 3.1);
+    const sun = new THREE.DirectionalLight('#ffe4ba', 3.0);
     sun.castShadow = true;
     sun.shadow.mapSize.set(high ? 4096 : 2048, high ? 4096 : 2048);
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.04;
-    sun.shadow.camera.near = 1; sun.shadow.camera.far = 600;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 640;
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this._shadowExtent = 0;
@@ -134,7 +147,7 @@ export class World {
         this.composer.setPixelRatio(this.renderer.getPixelRatio());
         this.composer.setSize(w, h);
         this.composer.addPass(new RenderPass(this.scene, this.camera));
-        this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.55, 0.92));
+        this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.5, 0.92));
         this.composer.addPass(new ShaderPass(GradeShader));
         this.composer.addPass(new OutputPass());
       } catch (e) {
@@ -144,32 +157,123 @@ export class World {
     }
   }
 
-  _buildTerrain() {
-    const { color, normal } = paintTerrain(this.quality === 'high' ? 1536 : 1024, this.quality === 'high' ? 1178 : 785);
-    const map = new THREE.CanvasTexture(color);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    const nmap = new THREE.CanvasTexture(normal);
-    nmap.anisotropy = map.anisotropy;
+  async _buildTerrain() {
+    const high = this.quality === 'high';
+    const { map, normalMap } = await loadTerrainTextures(this.renderer.capabilities.getMaxAnisotropy());
 
-    const seg = this.quality === 'high' ? [450, 345] : [300, 230];
+    const seg = high ? [512, 452] : [320, 282];
     const geo = new THREE.PlaneGeometry(MAP_W, MAP_H, seg[0], seg[1]);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setY(i, sampleHeight(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
+
     const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      map, normalMap: nmap, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.94, metalness: 0,
+      map, normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughness: 0.90, metalness: 0,
     }));
     terrain.receiveShadow = true;
     terrain.castShadow = true;
     this.scene.add(terrain);
     this.terrain = terrain;
 
-    // Haritanın dışındaki deniz tabanı
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W * 6, MAP_H * 6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a4643', roughness: 1 }));
-    floor.position.y = -4.2;
+    // Siyasi sınır ve bölge renk katmanı (aynı arazi geometrisi üstüne bindirilir)
+    const borderMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      fog: true,
+    });
+    this.borderMesh = new THREE.Mesh(geo, borderMat);
+    this.borderMesh.position.y = 0.035;
+    this.borderMesh.renderOrder = 2;
+    this.scene.add(this.borderMesh);
+    this.refreshBorders();
+
+    // Haritanın dışındaki derin deniz tabanı
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(MAP_W * 6, MAP_H * 6).rotateX(-Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: '#143040', roughness: 1 }),
+    );
+    floor.position.y = -5.2;
     this.scene.add(floor);
+
+    // Antik harita masası çerçevesi (koyu ceviz + eskitilmiş altın kenarlık)
+    this._buildMapFrame();
+  }
+
+  _buildMapFrame() {
+    const group = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({ color: '#2b1c12', roughness: 0.78, metalness: 0.08 });
+    const brass = new THREE.MeshStandardMaterial({ color: '#b8943a', roughness: 0.36, metalness: 0.75 });
+    const fw = 5.5, fh = 3.2;
+    const hw = MAP_W / 2, hh = MAP_H / 2;
+
+    const bars = [
+      [MAP_W + fw * 2, fh, fw, 0, -fh / 2 + 0.55, -hh - fw / 2],
+      [MAP_W + fw * 2, fh, fw, 0, -fh / 2 + 0.55, hh + fw / 2],
+      [fw, fh, MAP_H, -hw - fw / 2, -fh / 2 + 0.55, 0],
+      [fw, fh, MAP_H, hw + fw / 2, -fh / 2 + 0.55, 0],
+    ];
+    for (const [w, h, d, x, y, z] of bars) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood);
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      group.add(m);
+    }
+
+    // İç altın pirinç şerit
+    const bw = 0.65, bh = 0.32;
+    const trims = [
+      [MAP_W + bw * 2, bh, bw, 0, 0.65, -hh - bw / 2],
+      [MAP_W + bw * 2, bh, bw, 0, 0.65, hh + bw / 2],
+      [bw, bh, MAP_H, -hw - bw / 2, 0.65, 0],
+      [bw, bh, MAP_H, hw + bw / 2, 0.65, 0],
+    ];
+    for (const [w, h, d, x, y, z] of trims) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), brass);
+      m.position.set(x, y, z);
+      group.add(m);
+    }
+
+    // Dört köşe pirinç rozet
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.8, 0.5, fw + 0.8), brass);
+      cap.position.set(sx * (hw + fw / 2), 0.72, sz * (hh + fw / 2));
+      group.add(cap);
+    }
+    this.scene.add(group);
+  }
+
+  /** Siyasi sınır katmanını şehir sahipliklerine göre yeniden boyar */
+  refreshBorders() {
+    if (!this.borderMesh) return;
+    if (this.mapMode === 'terrain') {
+      this.borderMesh.visible = false;
+      return;
+    }
+    const canvas = paintTerritoryOverlay(this.game.cities, this.mapMode);
+    const old = this.borderMesh.material.map;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    this.borderMesh.material.map = tex;
+    this.borderMesh.material.needsUpdate = true;
+    this.borderMesh.visible = true;
+    if (old) old.dispose();
+  }
+
+  setMapMode(mode) {
+    this.mapMode = mode;
+    this.refreshBorders();
+  }
+
+  cycleMapMode() {
+    const modes = ['hybrid', 'political', 'terrain'];
+    const next = modes[(modes.indexOf(this.mapMode) + 1) % modes.length];
+    this.setMapMode(next);
+    return next;
   }
 
   _buildSkyAndWater() {
@@ -185,12 +289,15 @@ export class World {
     for (const city of this.game.cities) {
       const node = new THREE.Group();
       const [x, z] = city.pos;
-      node.position.set(x, 1.0, z);
+      const y = Math.max(0.45, sampleHeight(x, z));
+      node.position.set(x, y, z);
       this.scene.add(node);
 
-      const pick = new THREE.Mesh(new THREE.CylinderGeometry(city.type === 'great' ? 6 : 3.5, 3.5, 4, 12),
-        new THREE.MeshBasicMaterial({ visible: false }));
-      pick.position.y = 1.5;
+      const pick = new THREE.Mesh(
+        new THREE.CylinderGeometry(city.type === 'great' ? 5.6 : 3.4, 3.4, 4, 12),
+        new THREE.MeshBasicMaterial({ visible: false }),
+      );
+      pick.position.y = 1.6;
       pick.userData.cityId = city.id;
       node.add(pick);
 
@@ -198,7 +305,7 @@ export class World {
       div.className = 'city-label' + (city.type !== 'city' ? ' major' : '');
       div.addEventListener('click', (e) => { e.stopPropagation(); this.onSelect(city.id); });
       const label = new CSS2DObject(div);
-      label.position.set(0, city.type === 'great' ? 5 : 3.6, 0);
+      label.position.set(0, city.type === 'great' ? 3.4 : city.id === 'galata' ? 5.2 : 2.9, 0);
       node.add(label);
 
       this.cityNodes[city.id] = { node, pick, label, div, model: null, major: city.type !== 'city' };
@@ -206,12 +313,51 @@ export class World {
     }
   }
 
+  /** Boğaz hisarları: Anadolu Hisarı başlangıçta var, Rumeli Hisarı inşa edilince belirir */
+  _buildFortresses() {
+    const [ax, az] = ANADOLU_HISARI_POS;
+    const ah = buildAnadoluHisari();
+    ah.scale.multiplyScalar(0.55);
+    ah.position.set(ax, Math.max(0.25, sampleHeight(ax, az)), az);
+    this.scene.add(ah);
+
+    const [rx, rz] = RUMELI_HISARI_POS;
+    const rh = buildRumeliHisari();
+    rh.scale.multiplyScalar(0.55);
+    rh.position.set(rx, Math.max(0.25, sampleHeight(rx, rz)), rz);
+    rh.visible = !!this.game.s.rumeliHisari;
+    this.scene.add(rh);
+    this.rumeliNode = rh;
+  }
+
+  setRumeliHisari(built) {
+    if (this.rumeliNode) this.rumeliNode.visible = !!built;
+  }
+
+  /** Deniz ve bölge harita etiketleri (uzak görünümde kartografik görünüm) */
+  _buildRegionLabels() {
+    for (const item of MAP_LABELS) {
+      const [x, z] = item.pos;
+      const y = item.sea ? 0.35 : Math.max(2.5, sampleHeight(x, z) + 1.8);
+      const div = document.createElement('div');
+      div.className = 'map-region-label' + (item.sea ? ' sea' : ' land');
+      div.textContent = item.text;
+      div.style.fontSize = `${Math.round(13 * item.size)}px`;
+      const obj = new CSS2DObject(div);
+      obj.position.set(x, y, z);
+      this.scene.add(obj);
+      this.regionLabels.push({ div, sea: item.sea });
+    }
+  }
+
   /** Şehir sahibi/adı değiştiğinde modeli yeniden kurar */
   refreshCity(id) {
     const city = this.game.cities.find((c) => c.id === id);
     const n = this.cityNodes[id];
+    if (!n || !city) return;
     if (n.model) n.node.remove(n.model);
     n.model = buildCityModel(city);
+    n.model.scale.setScalar(city.type === 'great' ? 0.82 : 0.68);
     n.node.add(n.model);
     const st = STATES[city.owner];
     const capital = this.game.s.capital === id;
@@ -237,18 +383,21 @@ export class World {
     const city = this.game.cities.find((c) => c.id === id);
     this.cityNodes[id].div.classList.add('selected');
     this.selRing.visible = true;
-    const s = city.type === 'great' ? 15 : 9;
+    const s = city.type === 'great' ? 13 : 8;
+    const y = Math.max(0.45, sampleHeight(city.pos[0], city.pos[1]));
     this.selRing.scale.set(s, 1, s);
-    this.selRing.position.set(city.pos[0], 1.05, city.pos[1]);
+    this.selRing.position.set(city.pos[0], y + 0.08, city.pos[1]);
   }
 
-  focusCity(id, dist = 34) {
+  focusCity(id, dist = 36) {
     const city = this.game.cities.find((c) => c.id === id);
-    const target = new THREE.Vector3(city.pos[0], 1, city.pos[1]);
+    if (!city) return;
+    const y = Math.max(0.45, sampleHeight(city.pos[0], city.pos[1]));
+    const target = new THREE.Vector3(city.pos[0], y, city.pos[1]);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     const camTo = target.clone().add(dir.multiplyScalar(dist));
     camTo.y = Math.max(camTo.y, target.y + dist * 0.55);
-    this.fly = { t: 0, dur: 1.2, fromT: this.controls.target.clone(), toT: target, fromP: this.camera.position.clone(), toP: camTo };
+    this.fly = { t: 0, dur: 1.15, fromT: this.controls.target.clone(), toT: target, fromP: this.camera.position.clone(), toP: camTo };
   }
 
   _initInput() {
@@ -283,7 +432,7 @@ export class World {
     const from = new THREE.Vector3(a.pos[0], 0, a.pos[1]);
     const to = new THREE.Vector3(b.pos[0], 0, b.pos[1]);
     const dir = to.clone().sub(from).normalize();
-    to.sub(dir.clone().multiplyScalar(b.type === 'great' ? 8 : 4.6));
+    to.sub(dir.clone().multiplyScalar(b.type === 'great' ? 7 : 4.2));
     army.rotation.y = Math.atan2(dir.x, dir.z) - Math.PI / 2;
     return new Promise((resolve) => {
       this.animations.push({
@@ -304,14 +453,18 @@ export class World {
 
   removeObject(obj, delay = 0) { setTimeout(() => this.scene.remove(obj), delay); }
 
-  /** Donanma görseli: Marmara'da gemiler */
+  /** Donanma görseli: Marmara'nın açık sularında kadırgalar */
   setNavy(count) {
     const n = Math.min(12, Math.ceil(count / 10));
+    const [mx, mz] = MARMARA_NAVY_CENTER;
     while (this.ships.length < n) {
       const s = buildShip('osmanli');
       const i = this.ships.length;
-      s.position.set(-38 + (i % 6) * 4.2, 0.05, 15 + Math.floor(i / 6) * 4 + (i % 2) * 1.2);
-      s.rotation.y = 0.3;
+      const sx = mx - 6 + (i % 6) * 2.4;
+      const sz = mz - 1.2 + Math.floor(i / 6) * 2.6 + (i % 2) * 0.7;
+      s.position.set(sx, 0.05, sz);
+      s.rotation.y = 0.25;
+      s.scale.setScalar(0.85);
       s.userData.phase = i * 0.7;
       this.scene.add(s);
       this.ships.push(s);
@@ -332,9 +485,9 @@ export class World {
   _updateShadow() {
     const tgt = this.controls.target;
     const dist = this.camera.position.distanceTo(tgt);
-    const ext = THREE.MathUtils.clamp(dist * 0.85, 14, 170);
+    const ext = THREE.MathUtils.clamp(dist * 0.85, 16, 185);
     this.sun.target.position.copy(tgt);
-    this.sun.position.copy(tgt).addScaledVector(this.sunDir, 220);
+    this.sun.position.copy(tgt).addScaledVector(this.sunDir, 230);
     if (Math.abs(ext - this._shadowExtent) > ext * 0.08) {
       const c = this.sun.shadow.camera;
       c.left = -ext; c.right = ext; c.top = ext; c.bottom = -ext;
@@ -346,9 +499,14 @@ export class World {
   _updateLabels() {
     const d = this.camera.position.distanceTo(this.controls.target);
     for (const n of Object.values(this.cityNodes)) {
-      const hide = !n.major && d > 190;
+      const hide = !n.major && d > 220;
       n.div.classList.toggle('far', hide);
       n.div.classList.toggle('near', d < 40);
+    }
+    // Deniz/bölge etiketleri uzaklaştıkça zarifçe belirir, çok yakınlaşınca kaybolur
+    const regOp = THREE.MathUtils.clamp((d - 52) / 55, 0, 1);
+    for (const r of this.regionLabels) {
+      r.div.style.opacity = (regOp * (r.sea ? 0.52 : 0.42)).toFixed(2);
     }
   }
 
@@ -379,8 +537,8 @@ export class World {
     waveFlags(this.scene, t);
     if (this.onFrame) this.onFrame(dt);
     this.controls.update();
-    this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -115, 115);
-    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -85, 85);
+    this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -142, 142);
+    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -124, 124);
     this._updateShadow();
     this._updateLabels();
     if (this.composer) this.composer.render();

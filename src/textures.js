@@ -215,6 +215,9 @@ export function drawFlag(x, stateId, W = 128, H = 80) {
   } else if (stateId === 'arnavut') {
     x.fillStyle = '#c0392b'; x.fillRect(0, 0, 128, 80);
     x.fillStyle = '#111'; x.beginPath(); x.moveTo(64, 14); x.lineTo(84, 40); x.lineTo(64, 66); x.lineTo(44, 40); x.fill();
+  } else if (stateId === 'rodos') {
+    x.fillStyle = '#922b21'; x.fillRect(0, 0, 128, 80);
+    x.fillStyle = '#f5f5f5'; x.fillRect(58, 12, 12, 56); x.fillRect(36, 34, 56, 12);
   }
   x.restore();
 }

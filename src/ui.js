@@ -65,6 +65,13 @@ export class UI {
       case 'close': this.select(null); break;
       case 'save': g.save(); break;
       case 'load': if (g.hasSave()) g.load(); else this.toast('Kayıt bulunamadı.', 'bad'); break;
+      case 'mapmode': {
+        const m = this.world.cycleMapMode();
+        const names = { hybrid: 'Karma (Doğal + Sınırlar)', political: 'Siyasi Harita', terrain: 'Saf Coğrafi Harita' };
+        this.toast(`Harita görünümü: ${names[m]}`, 'info');
+        this.renderBottom();
+        break;
+      }
       case 'toggleleft': this.leftOpen = !this.leftOpen; this.renderLeft(); break;
     }
   }
@@ -244,6 +251,7 @@ export class UI {
         ${canRecall ? '<button class="btn" data-action="recall">👑 Babanı Tahta Çağır</button>' : ''}
       </div>
       <div class="sys">
+        <button class="btn" data-action="mapmode" title="Harita görünümünü değiştir (Karma / Siyasi / Coğrafi)">🗺️ ${this.world.mapMode === 'political' ? 'Siyasi' : this.world.mapMode === 'terrain' ? 'Coğrafi' : 'Karma'}</button>
         <button class="btn btn-sq" data-action="save" title="Kaydet">💾</button>
         <button class="btn btn-sq" data-action="load" title="Yükle">📂</button>
       </div>`;
