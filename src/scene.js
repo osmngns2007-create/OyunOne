@@ -5,11 +5,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   MAP_W, MAP_H, loadTerrainData, loadTerrainTextures, sampleHeight, paintTerritoryOverlay,
 } from './terrain.js';
@@ -31,22 +26,6 @@ export function getQuality() {
   if (q) return q;
   return (window.innerWidth < 800 || matchMedia('(pointer: coarse)').matches) ? 'low' : 'high';
 }
-
-const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.72 }, uSat: { value: 1.08 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uSat; varying vec2 vUv;
-    void main(){
-      vec4 c = texture2D(tDiffuse, vUv);
-      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
-      c.rgb = mix(vec3(l), c.rgb, uSat);
-      c.rgb *= mix(vec3(0.95, 0.99, 1.05), vec3(1.04, 1.0, 0.94), smoothstep(0.05, 0.9, l));
-      vec2 d = vUv - 0.5;
-      c.rgb *= 1.0 - dot(d, d) * uVignette;
-      gl_FragColor = c;
-    }`,
-};
 
 export class World {
   constructor(container, game, { onSelect, onStatus } = {}) {
@@ -79,7 +58,7 @@ export class World {
     await tick('Denizler ve gökyüzü…');
     this._buildSkyAndWater();
     await tick('Ormanlar dikiliyor…');
-    const veg = createVegetation({ count: this.quality === 'high' ? 16000 : 6500, shadows: this.quality === 'high' });
+    const veg = createVegetation({ count: this.quality === 'high' ? 5500 : 2400, shadows: false });
     this.scene.add(veg);
     this.scene.add(this.clouds = createClouds());
     this.scene.add(this.birds = createBirds());
@@ -96,13 +75,13 @@ export class World {
   _initRenderer() {
     const w = window.innerWidth, h = window.innerHeight;
     const high = this.quality === 'high';
-    this.renderer = new THREE.WebGLRenderer({ antialias: !high, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 1.75 : 1.25));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 1.25 : 1.0));
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
+    this.renderer.toneMappingExposure = 1.06;
     this.container.appendChild(this.renderer.domElement);
 
     this.labelRenderer = new CSS2DRenderer();
@@ -126,42 +105,26 @@ export class World {
     this.controls.zoomSpeed = 1.2;
 
     // Işıklar
-    this.hemi = new THREE.HemisphereLight('#d4e4f4', '#6d5c40', 0.52);
+    this.hemi = new THREE.HemisphereLight('#d4e4f4', '#6d5c40', 0.56);
     this.scene.add(this.hemi);
-    const sun = new THREE.DirectionalLight('#ffe4ba', 3.0);
+    const sun = new THREE.DirectionalLight('#ffe4ba', 2.9);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(high ? 4096 : 2048, high ? 4096 : 2048);
-    sun.shadow.bias = -0.0004;
+    sun.shadow.mapSize.set(high ? 1536 : 1024, high ? 1536 : 1024);
+    sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.04;
     sun.shadow.camera.near = 1;
-    sun.shadow.camera.far = 640;
+    sun.shadow.camera.far = 520;
     this.scene.add(sun, sun.target);
     this.sun = sun;
     this._shadowExtent = 0;
-
-    // Son işleme
-    if (high) {
-      try {
-        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
-        this.composer = new EffectComposer(this.renderer, rt);
-        this.composer.setPixelRatio(this.renderer.getPixelRatio());
-        this.composer.setSize(w, h);
-        this.composer.addPass(new RenderPass(this.scene, this.camera));
-        this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.5, 0.92));
-        this.composer.addPass(new ShaderPass(GradeShader));
-        this.composer.addPass(new OutputPass());
-      } catch (e) {
-        console.warn('Post-processing devre dışı:', e);
-        this.composer = null;
-      }
-    }
+    this.composer = null;
   }
 
   async _buildTerrain() {
     const high = this.quality === 'high';
-    const { map, normalMap } = await loadTerrainTextures(this.renderer.capabilities.getMaxAnisotropy());
+    const { map, normalMap } = await loadTerrainTextures(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
 
-    const seg = high ? [512, 452] : [320, 282];
+    const seg = high ? [280, 248] : [200, 176];
     const geo = new THREE.PlaneGeometry(MAP_W, MAP_H, seg[0], seg[1]);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
@@ -169,14 +132,18 @@ export class World {
     geo.computeVertexNormals();
 
     const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      map, normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughness: 0.90, metalness: 0,
+      map, normalMap, normalScale: new THREE.Vector2(1.25, 1.25), roughness: 0.90, metalness: 0,
     }));
     terrain.receiveShadow = true;
-    terrain.castShadow = true;
+    terrain.castShadow = false;
     this.scene.add(terrain);
     this.terrain = terrain;
 
-    // Siyasi sınır ve bölge renk katmanı (aynı arazi geometrisi üstüne bindirilir)
+    // Siyasi sınır katmanı (hafif geometri — FPS dostu)
+    const bGeo = new THREE.PlaneGeometry(MAP_W, MAP_H, 160, 142);
+    bGeo.rotateX(-Math.PI / 2);
+    const bPos = bGeo.attributes.position;
+    for (let i = 0; i < bPos.count; i++) bPos.setY(i, sampleHeight(bPos.getX(i), bPos.getZ(i)) + 0.05);
     const borderMat = new THREE.MeshBasicMaterial({
       transparent: true,
       depthWrite: false,
@@ -185,8 +152,7 @@ export class World {
       polygonOffsetUnits: -1,
       fog: true,
     });
-    this.borderMesh = new THREE.Mesh(geo, borderMat);
-    this.borderMesh.position.y = 0.035;
+    this.borderMesh = new THREE.Mesh(bGeo, borderMat);
     this.borderMesh.renderOrder = 2;
     this.scene.add(this.borderMesh);
     this.refreshBorders();
@@ -498,12 +464,13 @@ export class World {
 
   _updateLabels() {
     const d = this.camera.position.distanceTo(this.controls.target);
+    if (this._lastLabelDist !== undefined && Math.abs(d - this._lastLabelDist) < 0.6) return;
+    this._lastLabelDist = d;
     for (const n of Object.values(this.cityNodes)) {
       const hide = !n.major && d > 220;
       n.div.classList.toggle('far', hide);
       n.div.classList.toggle('near', d < 40);
     }
-    // Deniz/bölge etiketleri uzaklaştıkça zarifçe belirir, çok yakınlaşınca kaybolur
     const regOp = THREE.MathUtils.clamp((d - 52) / 55, 0, 1);
     for (const r of this.regionLabels) {
       r.div.style.opacity = (regOp * (r.sea ? 0.52 : 0.42)).toFixed(2);

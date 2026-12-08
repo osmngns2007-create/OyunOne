@@ -31,35 +31,32 @@ function prep(geo, color, tx = 0, ty = 0, tz = 0, jitter = 0) {
 const TRUNK = '#4f3824';
 function geoConifer() {
   return mergeGeometries([
-    prep(new THREE.CylinderGeometry(0.035, 0.055, 0.28, 5), TRUNK, 0, 0.14, 0),
-    prep(new THREE.ConeGeometry(0.30, 0.56, 7), '#2c4a22', 0, 0.50, 0, 0.06),
-    prep(new THREE.ConeGeometry(0.23, 0.46, 7), '#355628', 0, 0.78, 0, 0.06),
-    prep(new THREE.ConeGeometry(0.14, 0.34, 7), '#3f632e', 0, 1.02, 0),
+    prep(new THREE.CylinderGeometry(0.035, 0.055, 0.28, 4), TRUNK, 0, 0.14, 0),
+    prep(new THREE.ConeGeometry(0.32, 0.62, 5), '#2c4a22', 0, 0.54, 0, 0.06),
+    prep(new THREE.ConeGeometry(0.21, 0.48, 5), '#3a5e2b', 0, 0.88, 0, 0.05),
   ]);
 }
 function geoBroadleaf() {
   return mergeGeometries([
-    prep(new THREE.CylinderGeometry(0.035, 0.055, 0.36, 5), TRUNK, 0, 0.18, 0),
-    prep(new THREE.IcosahedronGeometry(0.32, 1), '#456b29', 0, 0.56, 0, 0.12),
-    prep(new THREE.IcosahedronGeometry(0.20, 0), '#527a30', 0.14, 0.74, 0.04, 0.1),
+    prep(new THREE.CylinderGeometry(0.035, 0.055, 0.36, 4), TRUNK, 0, 0.18, 0),
+    prep(new THREE.IcosahedronGeometry(0.35, 0), '#456b29', 0, 0.58, 0, 0.10),
   ]);
 }
 function geoOlive() {
-  const crown = new THREE.IcosahedronGeometry(0.26, 1); crown.scale(1.05, 0.58, 1.05);
+  const crown = new THREE.IcosahedronGeometry(0.28, 0); crown.scale(1.1, 0.6, 1.1);
   return mergeGeometries([
-    prep(new THREE.CylinderGeometry(0.03, 0.05, 0.24, 5), '#614f3c', 0, 0.12, 0),
-    prep(crown, '#6f7e4d', 0, 0.34, 0, 0.14),
+    prep(new THREE.CylinderGeometry(0.03, 0.05, 0.24, 4), '#614f3c', 0, 0.12, 0),
+    prep(crown, '#6f7e4d', 0, 0.36, 0, 0.12),
   ]);
 }
 function geoCypress() {
-  const pts = [0, 0.58, 0.95, 0.82, 0.42, 0.02].map((r, i) => new THREE.Vector2(r * 0.11, [0, 0.08, 0.32, 0.68, 0.94, 1.12][i]));
   return mergeGeometries([
-    prep(new THREE.CylinderGeometry(0.018, 0.026, 0.10, 5), TRUNK, 0, 0.05, 0),
-    prep(new THREE.LatheGeometry(pts, 7), '#223d1e', 0, 0.07, 0),
+    prep(new THREE.CylinderGeometry(0.02, 0.03, 0.12, 4), TRUNK, 0, 0.06, 0),
+    prep(new THREE.ConeGeometry(0.13, 1.05, 5), '#223d1e', 0, 0.62, 0, 0.05),
   ]);
 }
 function geoRock() {
-  return mergeGeometries([prep(new THREE.DodecahedronGeometry(0.26, 0), '#8c867a', 0, 0.08, 0, 0.24)]);
+  return mergeGeometries([prep(new THREE.DodecahedronGeometry(0.28, 0), '#8c867a', 0, 0.08, 0, 0.22)]);
 }
 
 function cityDist(x, z) {
@@ -108,8 +105,8 @@ export function createVegetation({ count = 14000, shadows = true } = {}) {
     else if (pl > 0.3 && Math.random() < 0.5) kind = 'olive';
     else kind = Math.random() < 0.38 + (h - 1) * 0.18 ? 'conifer' : 'broad';
 
-    // Doğal ölçek (harita dağlarıyla uyumlu ince ağaçlar)
-    const sc = 0.48 + Math.random() * 0.36 + fm * 0.12;
+    // Doğal ölçek (hafif geometriyle dolgun orman görünümü)
+    const sc = 0.60 + Math.random() * 0.42 + fm * 0.14;
     kinds[kind].list.push([x, h, z, sc]);
     placed++;
   }

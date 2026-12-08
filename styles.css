@@ -1,6 +1,6 @@
 :root {
-  --bg: rgba(22, 16, 12, 0.86);
-  --bg2: rgba(40, 28, 20, 0.92);
+  --bg: rgba(20, 14, 10, 0.91);
+  --bg2: rgba(38, 26, 18, 0.95);
   --gold: #d4af37;
   --gold2: #f3d77a;
   --red: #9e1b1b;
@@ -103,7 +103,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; col
   grid-column: 1 / -1; grid-row: 1;
   display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
   padding: 8px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
-  backdrop-filter: blur(6px);
+  /* backdrop-filter kaldirildi: WebGL uzerinde performans ve titreme iyilestirmesi */
 }
 .tb-label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
 .tb-date b, .tb-ruler b { font-family: 'Cinzel', serif; font-size: 15px; color: var(--gold2); }
@@ -117,7 +117,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; col
 .panel {
   grid-row: 2; align-self: start; width: 290px; max-height: 100%; overflow-y: auto;
   padding: 14px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
-  backdrop-filter: blur(6px);
+  /* backdrop-filter kaldirildi: WebGL uzerinde performans ve titreme iyilestirmesi */
 }
 .panel::-webkit-scrollbar { width: 6px; } .panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 #left-panel { grid-column: 1; }
@@ -155,7 +155,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; col
   grid-column: 1 / -1; grid-row: 3;
   display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap;
   padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
-  backdrop-filter: blur(6px);
+  /* backdrop-filter kaldirildi: WebGL uzerinde performans ve titreme iyilestirmesi */
 }
 #bottombar .time, #bottombar .actions, #bottombar .sys { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 #bottombar .actions { flex: 1; }

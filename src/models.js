@@ -59,26 +59,31 @@ function mesh(geo, material, x = 0, y = 0, z = 0) {
 }
 
 // ---- Bayraklar ----
+const waveList = [];
 export function flag(stateId, poleH = 2) {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.CylinderGeometry(0.032, 0.036, poleH, 6), M.wood, 0, poleH / 2, 0));
-  const geo = new THREE.PlaneGeometry(0.86, 0.54, 8, 1);
+  g.add(mesh(new THREE.CylinderGeometry(0.032, 0.036, poleH, 5), M.wood, 0, poleH / 2, 0));
+  const geo = new THREE.PlaneGeometry(0.86, 0.54, 4, 1);
   geo.translate(0.43, 0, 0);
   const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
     map: flagTexture(stateId), side: THREE.DoubleSide, roughness: 0.88,
   }));
   cloth.position.y = poleH - 0.28;
-  cloth.castShadow = true;
+  cloth.castShadow = false;
   cloth.userData.wave = true;
   cloth.userData.base = geo.attributes.position.array.slice();
+  waveList.push(cloth);
   g.add(cloth);
   return g;
 }
 
-/** Bayrak dalgalanması (her karede çağrılır) */
+/** Bayrak dalgalanması (scene.traverse olmadan doğrudan önbellekten) */
+let _waveTick = 0;
 export function waveFlags(root, t) {
-  root.traverse((o) => {
-    if (!o.userData.wave) return;
+  if ((_waveTick++ & 1) !== 0) return;
+  for (let k = waveList.length - 1; k >= 0; k--) {
+    const o = waveList[k];
+    if (!o.parent) { waveList.splice(k, 1); continue; }
     const pos = o.geometry.attributes.position;
     const base = o.userData.base;
     for (let i = 0; i < pos.count; i++) {
@@ -86,7 +91,7 @@ export function waveFlags(root, t) {
       pos.array[i * 3 + 2] = Math.sin(bx * 6 - t * 5 + o.id) * 0.08 * bx;
     }
     pos.needsUpdate = true;
-  });
+  }
 }
 
 /** Bir şehrin tüm görsel grubunu üretir */

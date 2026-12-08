@@ -82,11 +82,13 @@ const frag = /* glsl */`
     col = mix(col, vec3(0.95, 0.96, 0.94), foam * 0.72);
 
     // Uzak stratejik kamerada açık denizde hafif antik harita kerteriz çizgileri
+    // (fwidth her zaman dal dışında ve sıfıra bölünmeye karşı korumalı hesaplanır)
+    vec2 fwGrid = max(fwidth(p / 34.0), vec2(0.0005));
     float camAlt = smoothstep(55.0, 125.0, cameraPosition.y);
     float openSea = smoothstep(1.2, 3.4, depth);
     if (camAlt > 0.01 && openSea > 0.01 && inMap) {
-      vec2 grid = abs(fract(p / 34.0 - 0.5) - 0.5) / fwidth(p / 34.0);
-      float gLine = 1.0 - min(min(grid.x, grid.y), 1.0);
+      vec2 grid = abs(fract(p / 34.0 - 0.5) - 0.5) / fwGrid;
+      float gLine = 1.0 - clamp(min(grid.x, grid.y), 0.0, 1.0);
       // Ege ve İyonya/Akdeniz'de iki antik pusula gülü merkezinden ışınsal çizgiler
       vec2 d1 = p - vec2(4.0, 24.0);
       vec2 d2 = p - vec2(-88.0, 74.0);
