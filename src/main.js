@@ -11,13 +11,26 @@ const MONTH_SECONDS = 2.4; // 1x hızda bir ayın gerçek süresi
 const clock = { speed: 0, busy: false };
 const game = new Game();
 
+const statusEl = document.querySelector('#loading p');
+const setStatus = (m) => { if (statusEl) statusEl.textContent = m; };
+
+setStatus('Modeller yükleniyor…');
 await preloadModels();
 
 let ui = null;
 const world = new World(document.getElementById('scene-root'), game, {
   onSelect: (id) => { if (started) ui.select(id); },
+  onStatus: setStatus,
 });
+await world.init();
 ui = new UI(game, world, clock);
+
+// Başlık ekranında Konstantiniyye çevresinde sinematik kamera turu
+world.cinematic = (dt, t) => {
+  const a = t * 0.05 + 2.2;
+  world.controls.target.set(12, 1, 6);
+  world.camera.position.set(12 + Math.cos(a) * 34, 15 + Math.sin(t * 0.13) * 3, 6 + Math.sin(a) * 34);
+};
 world.setNavy(game.s.navy);
 
 // Oyun olayları → 3D dünya
@@ -62,6 +75,7 @@ document.getElementById('btn-start').addEventListener('click', () => {
 
 function startGame() {
   started = true;
+  world.cinematic = null;
   document.getElementById('title-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   ui.render();

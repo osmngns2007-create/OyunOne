@@ -21,15 +21,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; col
 /* ---------- Şehir etiketleri ---------- */
 .city-label {
   pointer-events: auto; cursor: pointer; user-select: none;
-  padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
-  background: rgba(20, 14, 10, 0.78); border: 1px solid rgba(212, 175, 55, 0.35);
+  padding: 3px 10px 3px 6px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: rgba(18, 12, 9, 0.82); border: 1px solid rgba(212, 175, 55, 0.42);
+  border-left: 3px solid var(--owner, var(--gold));
   color: var(--text); white-space: nowrap; display: flex; align-items: center; gap: 6px;
-  transition: transform .15s, border-color .15s;
+  transition: transform .15s, border-color .15s, opacity .25s;
   text-shadow: 0 1px 2px #000;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
-.city-label:hover { transform: scale(1.08); border-color: var(--gold); }
-.city-label.major { font-family: 'Cinzel', serif; font-size: 14px; padding: 4px 12px; }
-.city-label.selected { border-color: var(--gold2); box-shadow: 0 0 12px rgba(243, 215, 122, 0.6); }
+.city-label:hover { transform: scale(1.08); border-color: var(--gold2); }
+.city-label.major { font-family: 'Cinzel', serif; font-size: 14px; padding: 4px 12px 4px 7px; }
+.city-label.selected { border-color: var(--gold2); box-shadow: 0 0 14px rgba(243, 215, 122, 0.7); }
+.city-label.far { opacity: 0; pointer-events: none; }
+.city-label.near { transform: scale(0.95); }
+.lbl-flag { width: 18px; height: 12px; border-radius: 2px; border: 1px solid rgba(255,255,255,.35); object-fit: cover; flex-shrink: 0; }
+.lbl-crown { color: var(--gold2); font-size: 13px; margin-left: 2px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(255,255,255,.6); flex-shrink: 0; }
 
 /* ---------- Genel butonlar ---------- */

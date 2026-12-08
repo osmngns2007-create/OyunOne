@@ -21,7 +21,7 @@ export const STATES = {
 // type: capital | great | city
 export const CITIES = [
   { id: 'edirne', name: 'Edirne', owner: 'osmanli', pos: [-45, -12], type: 'capital', tax: 60, walls: 2, garrison: 4000 },
-  { id: 'gelibolu', name: 'Gelibolu', owner: 'osmanli', pos: [-50, 14], type: 'city', tax: 25, walls: 1.5, garrison: 1500, port: true },
+  { id: 'gelibolu', name: 'Gelibolu', owner: 'osmanli', pos: [-54, 12], type: 'city', tax: 25, walls: 1.5, garrison: 1500, port: true },
   { id: 'bursa', name: 'Bursa', owner: 'osmanli', pos: [12, 42], type: 'city', tax: 45, walls: 1.5, garrison: 2000 },
   { id: 'selanik', name: 'Selanik', owner: 'osmanli', pos: [-97, 18], type: 'city', tax: 35, walls: 2, garrison: 1500 },
   { id: 'varna', name: 'Varna', owner: 'osmanli', pos: [-14, -44], type: 'city', tax: 20, walls: 1.5, garrison: 1200 },
@@ -34,7 +34,7 @@ export const CITIES = [
   { id: 'konya', name: 'Konya', owner: 'karaman', pos: [78, 72], type: 'city', tax: 40, walls: 2, garrison: 3500 },
   { id: 'trabzon', name: 'Trabzon', owner: 'trabzon', pos: [104, -36], type: 'city', tax: 35, walls: 3, garrison: 2500 },
   { id: 'kroya', name: 'Akçahisar', owner: 'arnavut', pos: [-128, -18], type: 'city', tax: 15, walls: 3, garrison: 2000 },
-  { id: 'egriboz', name: 'Eğriboz', owner: 'venedik', pos: [-80, 52], type: 'city', tax: 30, walls: 2.5, garrison: 1800, port: true },
+  { id: 'egriboz', name: 'Eğriboz', owner: 'venedik', pos: [-80, 52], type: 'city', tax: 30, walls: 2.5, garrison: 1800, port: true, island: true },
 ];
 
 export const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];

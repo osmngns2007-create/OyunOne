@@ -1,36 +1,96 @@
 // ============================================================
-//  3D dünya: sahne, arazi, deniz, şehirler, ordular, kamera
+//  3D dünya: sahne, ışık, gökyüzü, arazi, deniz, bitki örtüsü,
+//  son işleme efektleri, kamera ve etkileşim
 // ============================================================
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { MAP_W, MAP_H, heightAt, fbm } from './terrain.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { MAP_W, MAP_H, buildHeightGrid, sampleHeight, paintTerrain } from './terrain.js';
 import { STATES } from './data.js';
 import { buildCityModel, buildArmy, buildShip, waveFlags } from './models.js';
+import { createWater } from './water.js';
+import { SKY, createSky, skyEnvironment, createClouds, createBirds } from './atmosphere.js';
+import { createVegetation } from './vegetation.js';
+import { ringTex, flagDataURL } from './textures.js';
+
+export const QUALITY_KEY = 'fetih_quality';
+export function getQuality() {
+  const q = localStorage.getItem(QUALITY_KEY);
+  if (q) return q;
+  return (window.innerWidth < 800 || matchMedia('(pointer: coarse)').matches) ? 'low' : 'high';
+}
+
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.9 }, uSat: { value: 1.1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse; uniform float uVignette; uniform float uSat; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
+      c.rgb = mix(vec3(l), c.rgb, uSat);
+      c.rgb *= mix(vec3(0.94, 0.99, 1.06), vec3(1.05, 1.0, 0.93), smoothstep(0.05, 0.9, l));
+      vec2 d = vUv - 0.5;
+      c.rgb *= 1.0 - dot(d, d) * uVignette;
+      gl_FragColor = c;
+    }`,
+};
 
 export class World {
-  constructor(container, game, { onSelect } = {}) {
+  constructor(container, game, { onSelect, onStatus } = {}) {
     this.container = container;
     this.game = game;
     this.onSelect = onSelect || (() => {});
+    this.status = onStatus || (() => {});
+    this.quality = getQuality();
     this.cityNodes = {};
     this.animations = [];
     this.ships = [];
+    this.updatables = [];
     this.clock = new THREE.Clock();
     this.onFrame = null;
-    this._init();
+    this.sunDir = new THREE.Vector3(-0.62, 0.52, -0.48).normalize();
   }
 
-  _init() {
+  /** Ağır üretim adımlarını sırayla yapar; aralarda ekran güncellenir */
+  async init() {
+    const tick = (msg) => { this.status(msg); return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
+    await tick('Renderer hazırlanıyor…');
+    this._initRenderer();
+    await tick('Arazi yükseltileri hesaplanıyor…');
+    buildHeightGrid();
+    await tick('Harita boyanıyor (nehirler, yollar, tarlalar)…');
+    this._buildTerrain();
+    await tick('Denizler ve gökyüzü…');
+    this._buildSkyAndWater();
+    await tick('Ormanlar dikiliyor…');
+    const veg = createVegetation({ count: this.quality === 'high' ? 15000 : 6000, shadows: this.quality === 'high' });
+    this.scene.add(veg);
+    this.scene.add(this.clouds = createClouds());
+    this.scene.add(this.birds = createBirds());
+    this.updatables.push(this.clouds, this.birds);
+    await tick('Şehirler kuruluyor…');
+    this._buildCities();
+    this._buildSelection();
+    this._initInput();
+    this.renderer.setAnimationLoop(() => this._frame());
+  }
+
+  _initRenderer() {
     const w = window.innerWidth, h = window.innerHeight;
-    // Renderer
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const high = this.quality === 'high';
+    this.renderer = new THREE.WebGLRenderer({ antialias: !high, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, high ? 1.75 : 1.25));
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
     this.container.appendChild(this.renderer.domElement);
 
     this.labelRenderer = new CSS2DRenderer();
@@ -38,102 +98,86 @@ export class World {
     this.labelRenderer.domElement.className = 'label-layer';
     this.container.appendChild(this.labelRenderer.domElement);
 
-    // Sahne
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#9fc4d8');
-    this.scene.fog = new THREE.Fog('#9fc4d8', 180, 420);
+    this.scene.fog = new THREE.Fog(SKY.horizon, 170, 520);
 
-    this.camera = new THREE.PerspectiveCamera(45, w / h, 0.5, 1200);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.3, 2000);
     this.camera.position.set(-30, 95, 110);
-
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.set(-15, 0, 5);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.maxPolarAngle = 1.25;
-    this.controls.minDistance = 12;
-    this.controls.maxDistance = 260;
+    this.controls.maxPolarAngle = 1.3;
+    this.controls.minDistance = 7;
+    this.controls.maxDistance = 195;
     this.controls.screenSpacePanning = false;
+    this.controls.zoomSpeed = 1.2;
 
     // Işıklar
-    this.scene.add(new THREE.HemisphereLight('#fdf4dc', '#4a5a3a', 0.9));
-    const sun = new THREE.DirectionalLight('#fff1d6', 2.2);
-    sun.position.set(-80, 140, 60);
+    this.hemi = new THREE.HemisphereLight('#cfe0ee', '#6a5a3e', 0.45);
+    this.scene.add(this.hemi);
+    const sun = new THREE.DirectionalLight('#ffe0b5', 3.1);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(4096, 4096);
-    const sc = sun.shadow.camera;
-    sc.left = -170; sc.right = 170; sc.top = 130; sc.bottom = -130; sc.near = 10; sc.far = 400;
-    sun.shadow.bias = -0.0005;
-    this.scene.add(sun);
+    sun.shadow.mapSize.set(high ? 4096 : 2048, high ? 4096 : 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.04;
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 600;
+    this.scene.add(sun, sun.target);
+    this.sun = sun;
+    this._shadowExtent = 0;
 
-    this._buildTerrain();
-    this._buildWater();
-    this._buildCities();
-    this._buildSelection();
-
-    // Etkileşim
-    this.raycaster = new THREE.Raycaster();
-    this.pointer = new THREE.Vector2();
-    let down = null;
-    const el = this.renderer.domElement;
-    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
-    el.addEventListener('pointerup', (e) => {
-      if (!down) return;
-      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-      down = null;
-      if (moved < 6 && e.button === 0) this._pick(e.clientX, e.clientY);
-    });
-    window.addEventListener('resize', () => this._resize());
-
-    this.renderer.setAnimationLoop(() => this._frame());
+    // Son işleme
+    if (high) {
+      try {
+        const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+        this.composer = new EffectComposer(this.renderer, rt);
+        this.composer.setPixelRatio(this.renderer.getPixelRatio());
+        this.composer.setSize(w, h);
+        this.composer.addPass(new RenderPass(this.scene, this.camera));
+        this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.55, 0.92));
+        this.composer.addPass(new ShaderPass(GradeShader));
+        this.composer.addPass(new OutputPass());
+      } catch (e) {
+        console.warn('Post-processing devre dışı:', e);
+        this.composer = null;
+      }
+    }
   }
 
   _buildTerrain() {
-    const segX = 260, segZ = 200;
-    const geo = new THREE.PlaneGeometry(MAP_W, MAP_H, segX, segZ);
+    const { color, normal } = paintTerrain(this.quality === 'high' ? 1536 : 1024, this.quality === 'high' ? 1178 : 785);
+    const map = new THREE.CanvasTexture(color);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const nmap = new THREE.CanvasTexture(normal);
+    nmap.anisotropy = map.anisotropy;
+
+    const seg = this.quality === 'high' ? [450, 345] : [300, 230];
+    const geo = new THREE.PlaneGeometry(MAP_W, MAP_H, seg[0], seg[1]);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    const c = new THREE.Color();
-    const sand = new THREE.Color('#d9c48f'), grass = new THREE.Color('#7a9a45'), forest = new THREE.Color('#4d6b2f'),
-      rock = new THREE.Color('#8c806c'), snow = new THREE.Color('#ece8de'), seabed = new THREE.Color('#b9a879'),
-      steppe = new THREE.Color('#b5a560');
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i);
-      let h = heightAt(x, z);
-      // Harita kenarlarını denize indir
-      const ex = Math.min(x + MAP_W / 2, MAP_W / 2 - x), ez = Math.min(z + MAP_H / 2, MAP_H / 2 - z);
-      const edge = Math.min(1, Math.min(ex, ez) / 12);
-      h = h * edge + (-3) * (1 - edge);
-      pos.setY(i, h);
-      const n = fbm(x * 0.2, z * 0.2) - 0.5;
-      if (h < 0.15) c.copy(seabed).lerp(sand, Math.max(0, (h + 2) / 2.2));
-      else if (h < 0.7) c.copy(sand).lerp(grass, (h - 0.15) / 0.55);
-      else if (h < 3.2) {
-        c.copy(grass).lerp(forest, Math.max(0, Math.min(1, (h - 1.2) / 2 + n)));
-        if (x > 40 && z > 20) c.lerp(steppe, 0.55); // Anadolu bozkırı
-      } else if (h < 5.5) c.copy(forest).lerp(rock, (h - 3.2) / 2.3);
-      else c.copy(rock).lerp(snow, Math.min(1, (h - 5.5) / 1.5));
-      c.offsetHSL(0, 0, n * 0.06);
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    for (let i = 0; i < pos.count; i++) pos.setY(i, sampleHeight(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
-    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }));
+    const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+      map, normalMap: nmap, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.94, metalness: 0,
+    }));
     terrain.receiveShadow = true;
     terrain.castShadow = true;
     this.scene.add(terrain);
     this.terrain = terrain;
+
+    // Haritanın dışındaki deniz tabanı
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(MAP_W * 6, MAP_H * 6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a4643', roughness: 1 }));
+    floor.position.y = -4.2;
+    this.scene.add(floor);
   }
 
-  _buildWater() {
-    const geo = new THREE.PlaneGeometry(MAP_W * 3, MAP_H * 3, 1, 1);
-    geo.rotateX(-Math.PI / 2);
-    this.water = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
-      color: '#2f7aa0', transparent: true, opacity: 0.82, roughness: 0.18, metalness: 0.15,
-    }));
-    this.water.position.y = 0.02;
-    this.water.receiveShadow = true;
+  _buildSkyAndWater() {
+    this.sky = createSky(this.sunDir);
+    this.scene.add(this.sky);
+    this.scene.environment = skyEnvironment(this.renderer, this.sunDir);
+    this.scene.environmentIntensity = 0.55;
+    this.water = createWater(this.sunDir, SKY);
     this.scene.add(this.water);
   }
 
@@ -144,7 +188,7 @@ export class World {
       node.position.set(x, 1.0, z);
       this.scene.add(node);
 
-      const pick = new THREE.Mesh(new THREE.CylinderGeometry(city.type === 'great' ? 5 : 3.5, 3.5, 4, 12),
+      const pick = new THREE.Mesh(new THREE.CylinderGeometry(city.type === 'great' ? 6 : 3.5, 3.5, 4, 12),
         new THREE.MeshBasicMaterial({ visible: false }));
       pick.position.y = 1.5;
       pick.userData.cityId = city.id;
@@ -157,7 +201,7 @@ export class World {
       label.position.set(0, city.type === 'great' ? 5 : 3.6, 0);
       node.add(label);
 
-      this.cityNodes[city.id] = { node, pick, label, div, model: null };
+      this.cityNodes[city.id] = { node, pick, label, div, model: null, major: city.type !== 'city' };
       this.refreshCity(city.id);
     }
   }
@@ -170,15 +214,20 @@ export class World {
     n.model = buildCityModel(city);
     n.node.add(n.model);
     const st = STATES[city.owner];
-    n.div.innerHTML = `<span class="dot" style="background:${st.color}"></span>${city.name}`;
+    const capital = this.game.s.capital === id;
+    n.div.innerHTML = `<img class="lbl-flag" src="${flagDataURL(city.owner)}" alt=""><span class="lbl-name">${city.name}</span>${capital ? '<span class="lbl-crown">♛</span>' : ''}`;
+    n.div.style.setProperty('--owner', st.color);
     n.div.title = `${city.name} — ${st.name}`;
   }
 
   _buildSelection() {
-    const geo = new THREE.RingGeometry(1, 1.15, 48);
+    const geo = new THREE.PlaneGeometry(1, 1);
     geo.rotateX(-Math.PI / 2);
-    this.selRing = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#f5d061', transparent: true, opacity: 0.9, depthWrite: false }));
+    this.selRing = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      map: ringTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    }));
     this.selRing.visible = false;
+    this.selRing.renderOrder = 5;
     this.scene.add(this.selRing);
   }
 
@@ -186,12 +235,11 @@ export class World {
     Object.values(this.cityNodes).forEach((n) => n.div.classList.remove('selected'));
     if (!id) { this.selRing.visible = false; return; }
     const city = this.game.cities.find((c) => c.id === id);
-    const n = this.cityNodes[id];
-    n.div.classList.add('selected');
+    this.cityNodes[id].div.classList.add('selected');
     this.selRing.visible = true;
-    const s = city.type === 'great' ? 5.6 : 3.4;
+    const s = city.type === 'great' ? 15 : 9;
     this.selRing.scale.set(s, 1, s);
-    this.selRing.position.set(city.pos[0], 1.08, city.pos[1]);
+    this.selRing.position.set(city.pos[0], 1.05, city.pos[1]);
   }
 
   focusCity(id, dist = 34) {
@@ -200,7 +248,22 @@ export class World {
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     const camTo = target.clone().add(dir.multiplyScalar(dist));
     camTo.y = Math.max(camTo.y, target.y + dist * 0.55);
-    this.fly = { t: 0, dur: 1.1, fromT: this.controls.target.clone(), toT: target, fromP: this.camera.position.clone(), toP: camTo };
+    this.fly = { t: 0, dur: 1.2, fromT: this.controls.target.clone(), toT: target, fromP: this.camera.position.clone(), toP: camTo };
+  }
+
+  _initInput() {
+    this.raycaster = new THREE.Raycaster();
+    this.pointer = new THREE.Vector2();
+    let down = null;
+    const el = this.renderer.domElement;
+    el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointerup', (e) => {
+      if (!down) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      down = null;
+      if (moved < 6 && e.button === 0) this._pick(e.clientX, e.clientY);
+    });
+    window.addEventListener('resize', () => this._resize());
   }
 
   _pick(cx, cy) {
@@ -219,9 +282,8 @@ export class World {
     this.scene.add(army);
     const from = new THREE.Vector3(a.pos[0], 0, a.pos[1]);
     const to = new THREE.Vector3(b.pos[0], 0, b.pos[1]);
-    // hedefin hemen önünde dur
     const dir = to.clone().sub(from).normalize();
-    to.sub(dir.clone().multiplyScalar(b.type === 'great' ? 6.5 : 4.2));
+    to.sub(dir.clone().multiplyScalar(b.type === 'great' ? 8 : 4.6));
     army.rotation.y = Math.atan2(dir.x, dir.z) - Math.PI / 2;
     return new Promise((resolve) => {
       this.animations.push({
@@ -231,7 +293,7 @@ export class World {
           const k = Math.min(1, anim.t);
           const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
           const p = from.clone().lerp(to, e);
-          p.y = Math.max(0.15, heightAt(p.x, p.z)) + Math.abs(Math.sin(anim.t * 40)) * 0.06;
+          p.y = Math.max(0.15, sampleHeight(p.x, p.z)) + Math.abs(Math.sin(anim.t * 40)) * 0.06;
           army.position.copy(p);
           if (k >= 1 && !anim.done) { anim.done = true; resolve(army); }
           return k < 1;
@@ -240,9 +302,7 @@ export class World {
     });
   }
 
-  removeObject(obj, delay = 0) {
-    setTimeout(() => this.scene.remove(obj), delay);
-  }
+  removeObject(obj, delay = 0) { setTimeout(() => this.scene.remove(obj), delay); }
 
   /** Donanma görseli: Marmara'da gemiler */
   setNavy(count) {
@@ -250,8 +310,7 @@ export class World {
     while (this.ships.length < n) {
       const s = buildShip('osmanli');
       const i = this.ships.length;
-      const x = -38 + (i % 6) * 4.2, z = 15 + Math.floor(i / 6) * 4 + (i % 2) * 1.2;
-      s.position.set(x, 0.05, z);
+      s.position.set(-38 + (i % 6) * 4.2, 0.05, 15 + Math.floor(i / 6) * 4 + (i % 2) * 1.2);
       s.rotation.y = 0.3;
       s.userData.phase = i * 0.7;
       this.scene.add(s);
@@ -266,6 +325,31 @@ export class World {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.labelRenderer.setSize(w, h);
+    if (this.composer) this.composer.setSize(w, h);
+  }
+
+  /** Gölge kamerasını görüş alanına göre sıkıştırır (yakında keskin gölgeler) */
+  _updateShadow() {
+    const tgt = this.controls.target;
+    const dist = this.camera.position.distanceTo(tgt);
+    const ext = THREE.MathUtils.clamp(dist * 0.85, 14, 170);
+    this.sun.target.position.copy(tgt);
+    this.sun.position.copy(tgt).addScaledVector(this.sunDir, 220);
+    if (Math.abs(ext - this._shadowExtent) > ext * 0.08) {
+      const c = this.sun.shadow.camera;
+      c.left = -ext; c.right = ext; c.top = ext; c.bottom = -ext;
+      c.updateProjectionMatrix();
+      this._shadowExtent = ext;
+    }
+  }
+
+  _updateLabels() {
+    const d = this.camera.position.distanceTo(this.controls.target);
+    for (const n of Object.values(this.cityNodes)) {
+      const hide = !n.major && d > 190;
+      n.div.classList.toggle('far', hide);
+      n.div.classList.toggle('near', d < 40);
+    }
   }
 
   _frame() {
@@ -279,16 +363,28 @@ export class World {
       this.camera.position.lerpVectors(this.fly.fromP, this.fly.toP, e);
       if (k >= 1) this.fly = null;
     }
+    if (this.cinematic) this.cinematic(dt, t);
     this.animations = this.animations.filter((a) => a.update(dt, a));
     this.ships.forEach((s) => {
       s.position.y = 0.05 + Math.sin(t * 1.6 + s.userData.phase) * 0.05;
       s.rotation.z = Math.sin(t * 1.2 + s.userData.phase) * 0.04;
     });
-    if (this.selRing.visible) this.selRing.material.opacity = 0.55 + Math.sin(t * 4) * 0.35;
+    if (this.selRing.visible) {
+      this.selRing.rotation.y += dt * 0.4;
+      this.selRing.material.opacity = 0.7 + Math.sin(t * 3) * 0.3;
+    }
+    this.water.userData.update(t);
+    this.sky.position.copy(this.camera.position);
+    for (const u of this.updatables) u.userData.update(dt, this.camera, t);
     waveFlags(this.scene, t);
     if (this.onFrame) this.onFrame(dt);
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this.controls.target.x = THREE.MathUtils.clamp(this.controls.target.x, -115, 115);
+    this.controls.target.z = THREE.MathUtils.clamp(this.controls.target.z, -85, 85);
+    this._updateShadow();
+    this._updateLabels();
+    if (this.composer) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
   }
 }
