@@ -1,34 +1,24 @@
-# Yol Haritası
+# Yol Haritası — FETİH (Unity 3D / Bannerlord Tarzı)
 
-## ✅ Faz 0 — Göstermelik Prototip (v0.1)
-- [x] Web tabanlı 3D sahne (Three.js) — tarayıcıda anında test
-- [x] Stilize harita: Balkanlar, Marmara, Boğazlar, Anadolu, Ege
-- [x] 15 şehir, 9 devlet; prosedürel yer tutucu modeller (Ayasofya, surlar, camiler, ordular, gemiler)
-- [x] Aylık zaman akışı (1432 → 1481), hız kontrolü
-- [x] II. Murad ile başlama, Şehzade Mehmed'in eğitimi (İlim / Kılıç / Devlet, hocalar)
-- [x] Tahttan feragat → Mehmed; Buçuktepe → Murad'ın dönüşü; 1451 kalıcı cülus
-- [x] Tarihî olaylar (Varna, II. Kosova, Rumeli Hisarı, Urban, Fetih…) — tarihî seçenek işaretli ama zorunlu değil
-- [x] Siyaset: antlaşmalar, haraçgüzarlık, Divan dengesi (Çandarlı ↔ Zağanos), istikrar, Yeniçeri sadakati
-- [x] Sefer/kuşatma sistemi; Konstantiniyye için abluka + Şahi Top mekaniği
-- [x] Fetih sonrası "İslambol" seçimi, payitaht taşıma, Ayasofya'ya minareler
-- [x] Kaydet / Yükle (tarayıcı hafızası)
-- [x] GitHub deposu
+## ✅ Bölüm 1 — Gerçekçi 3D Sefer Haritası (Temel)
+- [x] Referans fotoğraftan birebir kıyı, ada ve boğaz çıkarımı (İstanbul Boğazı, Haliç, Marmara, Çanakkale, Ege, Mora, Girit, Rodos)
+- [x] Gerçek dağ silsileleri (Pindus, Olimpos, Rila-Rodop, Balkan, Uludağ, Kaz Dağları, Bozdağlar, Aydın, Menteşe, Batı Toroslar, Mora, Girit) ve düz/yüksek ovalar (çukursuz)
+- [x] Unity-yerli 16-bit RAW Terrain (`1025×1025`) + 2K Albedo & Normal + URP Gerçekçi Deniz Shader'ı
+- [x] Bannerlord tarzı Sefer Kamerası ve Sultan II. Murad birliğini Sol Tık / WASD ile gezdirme
+- [x] 18 tarihî şehir + tek tıkla sahne kuran Unity Editor aracı
 
-## 🔜 Faz 1 — Modeller ve Görsel Kimlik
-- [ ] Kullanıcının 3D modellerini (.glb) yükleyip yer tutucularla değiştirmek
-- [ ] Karakter portreleri (Murad, Mehmed, Çandarlı, Zağanos, Konstantinos…)
-- [ ] Gerçeğe daha yakın harita, su shader'ı, gün/gece ve mevsimler
-- [ ] Ses efektleri ve müzik (mehter, ambiyans)
+## 🔜 Bölüm 2 — 3D Karakter & Savaş Alanı (Aksiyon/RPG)
+- [ ] 3. şahıs yürüyen / at süren karakter kontrolcüsü (Sultan II. Murad & Fatih)
+- [ ] Kılıç, kalkan, yönlü saldırı & savunma (Bannerlord mekaniği)
+- [ ] Birliklere emir verme (Yeniçeri / Sipahi / Azap: Takip Et, Hücum, Hat Kur, Bekle)
+- [ ] Gerçek 3D şehir ve kuşatma sahnesi (Theodosius surları, Şahi Top)
 
-## 🔜 Faz 2 — Derinleşen Oynanış
-- [ ] Ordu birlikleri (Yeniçeri, Sipahi, Akıncı, Azap, topçu) ve komutanlar
-- [ ] Gerçek zamanlı / taktik kuşatma sahnesi (Konstantiniyye: gemilerin karadan yürütülmesi, Haliç zinciri)
-- [ ] Karakter sistemi: vezirler, sadakat, entrika, ölüm/miras
-- [ ] Ekonomi: ticaret yolları, binalar, vakıflar
-- [ ] Gelişmiş yapay zekâ: ittifaklar, Haçlı seferleri, isyanlar
+## 🔜 Bölüm 3 — Tarihî Akış, Şehzade Yetiştirme ve Siyaset
+- [ ] 1432 doğum, şehzade eğitimi (Molla Gürânî / Akşemseddin / Zağanos Paşa)
+- [ ] Taht devri (1444) → Varna → Buçuktepe → Murad'ın dönüşü → 1451 cülus → Fetih (İslambol)
+- [ ] Serbest diplomasi: ittifaklar, haraçgüzarlık, Divan dengesi (Çandarlı ↔ Zağanos), alternatif tarih özgürlüğü
 
-## 🔜 Faz 3 — Platform
-- [ ] Vite + TypeScript yapısına geçiş, paketleme
-- [ ] Mobil: dokunmatik arayüz iyileştirmeleri, Capacitor ile Android/iOS
-- [ ] Masaüstü: Electron/Tauri paketi ya da motor (Godot/Unity) değerlendirmesi
-- [ ] Yayın: itch.io / Netlify / mağazalar
+## 🔜 Bölüm 4 — Özel 3D Modeller, Ses ve Yayın
+- [ ] Kullanıcının `.fbx` / `.glb` karakter, şehir ve silah modellerinin entegrasyonu
+- [ ] Ses efektleri, mehter ve atmosfer müzikleri
+- [ ] PC (.exe) ve Mobil (Android/iOS) paketleme

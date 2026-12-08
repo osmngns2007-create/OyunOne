@@ -1,6 +1,6 @@
 ﻿param(
   [string]$SourceImage = "C:\Users\Osman Güneş\.gemini\antigravity\brain\e97a2ba2-0c58-4c71-b6a9-3b83369b639b\.user_uploaded\media_1796751928385_2b0d59be.jpg",
-  [string]$OutDir = "c:\Users\Osman Güneş\OneDrive\Desktop\OyunOne\assets\map",
+  [string]$OutDir = "c:\Users\Osman Güneş\OneDrive\Desktop\OyunOne\Assets\MapData",
   [string]$PreviewPath = "C:\Users\Osman Güneş\.gemini\antigravity\brain\e97a2ba2-0c58-4c71-b6a9-3b83369b639b\scratch\relief_preview.png"
 )
 
@@ -544,28 +544,56 @@ public class MapBaker {
                 }
             }
 
-            // 4) Save 16-bit precision Heightmap PNG (1024x904)
-            // Height range [-4.5, +11.5] -> span = 16.0 -> 0..65535 encoded in R (high), G (low); B = river/plain info
-            using (var hBmp = new Bitmap(W, H, PixelFormat.Format24bppRgb)) {
-                var hData = hBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-                byte[] hBytes = new byte[hData.Stride * H];
+            // 4) Save Unity-native 16-bit RAW Heightmap (1025x1025, little-endian, row 0 = South)
+            //    + water_depth.png (1024x904) for URP FetihWater.shader
+            Func<float[], float, float, float> SampleBase = (arr, fx, fy) => {
+                fx = Math.Max(0f, Math.Min(W - 1.001f, fx));
+                fy = Math.Max(0f, Math.Min(H - 1.001f, fy));
+                int x0 = (int)fx, y0 = (int)fy;
+                float u = fx - x0, v = fy - y0;
+                int row0 = y0 * W, row1 = (y0 + 1) * W;
+                float a = arr[row0 + x0], b = arr[row0 + x0 + 1], c = arr[row1 + x0], d = arr[row1 + x0 + 1];
+                return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+            };
+            const int RES = 1025;
+            byte[] raw16 = new byte[RES * RES * 2];
+            for (int ty = 0; ty < RES; ty++) {
+                // Unity SetHeights row 0 = South (worldZ = 0 -> bottom of image py = H - 1)
+                float fy = (1f - (float)ty / (RES - 1)) * (H - 1);
+                for (int tx = 0; tx < RES; tx++) {
+                    float fx = ((float)tx / (RES - 1)) * (W - 1);
+                    float hv = SampleBase(height, fx, fy);
+                    float norm = Clamp01((hv + 4.5f) / 16.0f);
+                    ushort val16 = (ushort)Math.Round(norm * 65535f);
+                    int o = (ty * RES + tx) * 2;
+                    raw16[o] = (byte)(val16 & 0xFF);
+                    raw16[o + 1] = (byte)((val16 >> 8) & 0xFF);
+                }
+            }
+            File.WriteAllBytes(Path.Combine(outDir, "heightmap.raw"), raw16);
+
+            // Water bathymetry & plain mask PNG for URP water shader
+            using (var wBmp = new Bitmap(W, H, PixelFormat.Format24bppRgb)) {
+                var wData = wBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+                byte[] wBytes = new byte[wData.Stride * H];
                 for (int y = 0; y < H; y++) {
-                    int row = y * hData.Stride;
+                    int row = y * wData.Stride;
                     for (int x = 0; x < W; x++) {
                         int idx = y * W + x;
-                        float norm = Clamp01((height[idx] + 4.5f) / 16.0f);
-                        int val16 = (int)Math.Round(norm * 65535f);
-                        byte hi = (byte)(val16 >> 8);
-                        byte lo = (byte)(val16 & 255);
-                        byte bInfo = (byte)Math.Round(Clamp01(plainField[idx]) * 255f);
-                        hBytes[row + x * 3] = bInfo; // B
-                        hBytes[row + x * 3 + 1] = lo; // G
-                        hBytes[row + x * 3 + 2] = hi; // R
+                        // R = water depth normalized [0..4.5] (0 on land, 1 in deep sea)
+                        float dep = Clamp01(-height[idx] / 4.5f);
+                        // G = plain mask (0..1)
+                        float plv = Clamp01(plainField[idx]);
+                        // B = land mask (255 = land, 0 = sea)
+                        byte bLand = height[idx] > 0.0f ? (byte)255 : (byte)0;
+                        wBytes[row + x * 3] = bLand;
+                        wBytes[row + x * 3 + 1] = (byte)Math.Round(plv * 255f);
+                        wBytes[row + x * 3 + 2] = (byte)Math.Round(dep * 255f);
                     }
                 }
-                Marshal.Copy(hBytes, 0, hData.Scan0, hBytes.Length);
-                hBmp.UnlockBits(hData);
-                hBmp.Save(Path.Combine(outDir, "heightmap.png"), ImageFormat.Png);
+                Marshal.Copy(wBytes, 0, wData.Scan0, wBytes.Length);
+                wBmp.UnlockBits(wData);
+                wBmp.Save(Path.Combine(outDir, "water_depth.png"), ImageFormat.Png);
             }
 
             // Bilinear helper to sample 1024x904 fields at 2048x1808!

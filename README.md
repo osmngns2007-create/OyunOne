@@ -1,54 +1,37 @@
-# FETİH — Konstantiniyye'den İslambol'a
+# FETİH: Konstantiniyye'den İslambol'a (Unity 3D — Bannerlord Tarzı)
 
-Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Konstantiniyye'nin fethine ve sonrasına uzanan **3D tarihî strateji oyunu** (prototip).
+Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönetilen, ardından Fatih ile Konstantiniyye'nin fethine ve serbest alternatif tarihe uzanan **Mount & Blade: Bannerlord tarzı 3D aksiyon / RPG / strateji oyunu** (Unity C#).
 
-Oyuna **Sultan II. Murad** olarak başlarsın; devleti yönetirken Şehzade Mehmed'in eğitimiyle de ilgilenirsin. Tahtı devredebilir, geri alabilir, tarihteki olayları yeniden yaşayabilir ya da tamamen farklı bir tarih yazabilirsin: Konstantiniyye yerine Belgrad'a yürüyebilir, Karaman'ı ilhak edebilir ya da hiç savaşmadan yaşayabilirsin.
+> **Not:** İlk web prototipi `web-prototip` dalında arşivlenmiştir.
 
-## Çalıştırma
+## Kurulum ve Çalıştırma (İlk Açılış)
 
-Tarayıcı güvenlik kuralları (ES modülleri) nedeniyle oyun bir yerel sunucu üzerinden açılmalıdır:
+1. **Unity Hub**'ı indirip kur: https://unity.com/download
+2. Unity Hub → **Installs → Install Editor** kısmından **Unity 6 LTS (`6000.0.x`)** seç.
+   - **Önemli (Disk Alanı):** Kurulum konumunu **`F:\Unity\Editors`** yap (`C:` diskinde yer az, `F:` diskinde ~176 GB boş alan var).
+   - İstersen projeyi de OneDrive kilidi olmaması için `F:\OyunOne` klasörüne klonlayabilirsin:
+     ```powershell
+     git clone https://github.com/osmngns2007-create/OyunOne.git F:\OyunOne
+     ```
+3. Unity Hub → **Projects → Add → Add project from disk** ile `OyunOne` klasörünü seç ve aç.
+4. Unity açıldığında üst menüden tek tıkla haritayı oluştur:
+   - **`Fetih → 1. Sefer Haritasını Kur (Bannerlord Haritası)`**
+5. **Play (▶)** tuşuna bas!
 
-```bash
-# Proje klasöründe
-python -m http.server 8000
-# Tarayıcıda: http://localhost:8000
-```
+## Kontroller (Bölüm 1: Sefer Haritası)
+| Eylem | Kontrol |
+|---|---|
+| Karakteri (Murad Han) yürüt | **Sol Tık** (hedefe git) veya **W A S D** |
+| Kamerayı döndür | **Sağ Tık + Sürükle** veya **Q / E** |
+| Haritada serbest gez | **Orta Tık + Sürükle** veya **Ok Tuşları** |
+| Yakınlaş / Uzaklaş | **Fare Tekerleği** |
+| Murad Han'a geri odaklan | **F** |
+| Zamanı duraklat / hızlandır | **Boşluk / 1 / 2 / 3** |
 
-Windows'ta `baslat.bat` dosyasına çift tıklaman yeterli. (İlk açılışta Three.js internetten yüklenir.)
-
-## Kontroller
-
-| Eylem | Masaüstü | Mobil |
-|---|---|---|
-| Şehir seç | Sol tık | Dokun |
-| Kamerayı döndür | Sol tık + sürükle | Tek parmak |
-| Kaydır | Sağ tık + sürükle | İki parmak |
-| Yakınlaş | Tekerlek | Çimdik |
-| Duraklat / Devam | Boşluk | ⏸ butonu |
-
-## Proje yapısı
-
-```
-index.html        Sayfa, import map (Three.js CDN)
-styles.css        Arayüz stilleri (masaüstü + mobil)
-src/main.js       Giriş noktası, zaman akışı
-src/game.js       Oyun mantığı: ekonomi, siyaset, sefer, kayıt
-src/events.js     Tarihî ve rastgele olaylar
-src/data.js       Devletler, şehirler, hocalar, maliyetler
-src/scene.js      3D dünya: kamera, ışık, arazi, deniz, animasyonlar
-src/terrain.js    Stilize harita (Balkanlar–Marmara–Anadolu)
-src/models.js     Prosedürel yer tutucu modeller + GLB yükleme kancası
-src/ui.js         HUD, paneller, olay pencereleri
-assets/models/    Gelecekteki 3D modeller (.glb)
-```
-
-## Kendi 3D modellerini eklemek
-
-1. `.glb` dosyasını `assets/models/` klasörüne koy.
-2. `src/models.js` içindeki `MODEL_FILES` tablosunda ilgili satıra yolunu yaz:
-   ```js
-   konstantiniyye: 'assets/models/konstantiniyye.glb',
-   ```
-3. Sayfayı yenile — prosedürel model otomatik olarak seninkiyle değişir.
-
-Yol haritası için: [ROADMAP.md](ROADMAP.md)
+## Proje Yapısı
+- `Assets/MapData/` — Referans fotoğraftan üretilmiş 16-bit RAW yükseklik haritası (`1025×1025`), 2K uydu-atlas dokusu (`albedo.jpg`), 2K normal haritası (`normal.jpg`) ve deniz derinlik haritası (`water_depth.png`).
+- `Assets/Shaders/FetihWater.shader` — URP ve Built-in uyumlu gerçekçi deniz shader'ı (derinlik rengi, dalgalar, yansıma, kıyı köpüğü).
+- `Assets/Scripts/Campaign/` — Bannerlord harita kamerası (`CampaignCamera.cs`), karakter kontrolcüsü (`PlayerPartyController.cs`), şehir işaretçileri (`CityMarker.cs`), arayüz (`CampaignHUD.cs`), veri (`CampaignData.cs`).
+- `Assets/Editor/FetihMapBuilder.cs` — Tek tıkla tam 3D sahneyi kuran Unity Editor aracı.
+- `Assets/Art/Illustrations/` — Üretilmiş Sultan II. Murad, Şehzade Mehmed, Fatih portreleri ve tarihî olay çizimleri.
+- `Assets/Models/` — Kendi `.fbx` / `.glb` 3D modellerini ekleyeceğin klasör.
