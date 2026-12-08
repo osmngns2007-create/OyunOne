@@ -16,6 +16,7 @@ namespace Fetih.Campaign
         public Camera mainCamera;
         public Transform visualRoot;
         public Transform destinationMarker;
+        public ParticleSystem dustParticles;
 
         [Header("Hareket")]
         public float baseMoveSpeed = 36f;
@@ -61,6 +62,7 @@ namespace Fetih.Campaign
         private void HandleClickMove()
         {
             if (!Input.GetMouseButtonDown(0)) return;
+            if (CampaignHUD.IsPointerOverHUD()) return;
             if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
             if (mainCamera == null) return;
 
@@ -170,16 +172,19 @@ namespace Fetih.Campaign
                 Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnSpeed * dt);
 
-                // Hafif at yürüyüşü salınımı
+                // Hafif at yürüyüşü salınımı ve nal tozu
                 if (visualRoot != null)
                 {
                     _bobTimer += dt * 11f * Mathf.Clamp(timeScale, 1f, 2.5f);
                     visualRoot.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(_bobTimer)) * 0.45f, 0f);
                 }
+                if (dustParticles != null && !dustParticles.isEmitting) dustParticles.Play();
             }
-            else if (visualRoot != null)
+            else
             {
-                visualRoot.localPosition = Vector3.Lerp(visualRoot.localPosition, Vector3.zero, dt * 8f);
+                if (visualRoot != null)
+                    visualRoot.localPosition = Vector3.Lerp(visualRoot.localPosition, Vector3.zero, dt * 8f);
+                if (dustParticles != null && dustParticles.isEmitting) dustParticles.Stop();
             }
         }
 

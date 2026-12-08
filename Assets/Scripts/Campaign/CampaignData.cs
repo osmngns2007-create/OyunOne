@@ -60,9 +60,9 @@ namespace Fetih.Campaign
         // Fotoğraftaki birebir gerçek konumlar
         public static readonly CityDefinition[] Cities =
         {
-            new() { id = "edirne",        displayName = "Edirne",          factionId = "osmanli", px = 656, py = 132, tier = CityTier.Capital,   garrison = 4000, taxPerMonth = 60 },
-            new() { id = "konstantiniyye",displayName = "Konstantiniyye",  factionId = "bizans",  px = 838, py = 221, tier = CityTier.GreatCity, garrison = 7000, taxPerMonth = 120, isPort = true },
-            new() { id = "galata",        displayName = "Galata",          factionId = "ceneviz", px = 853, py = 198, tier = CityTier.Town,      garrison = 1000, taxPerMonth = 40,  isPort = true },
+            new() { id = "edirne",        displayName = "Edirne",          factionId = "osmanli", px = 661, py = 128, tier = CityTier.Capital,   garrison = 4000, taxPerMonth = 60 },
+            new() { id = "konstantiniyye",displayName = "Konstantiniyye",  factionId = "bizans",  px = 850, py = 200, tier = CityTier.GreatCity, garrison = 7000, taxPerMonth = 120, isPort = true },
+            new() { id = "galata",        displayName = "Galata",          factionId = "ceneviz", px = 858, py = 191, tier = CityTier.Town,      garrison = 1000, taxPerMonth = 40,  isPort = true },
             new() { id = "gelibolu",      displayName = "Gelibolu",        factionId = "osmanli", px = 672, py = 278, tier = CityTier.Town,      garrison = 1500, taxPerMonth = 25,  isPort = true },
             new() { id = "bursa",         displayName = "Bursa",           factionId = "osmanli", px = 866, py = 304, tier = CityTier.Town,      garrison = 2200, taxPerMonth = 45 },
             new() { id = "manisa",        displayName = "Manisa",          factionId = "osmanli", px = 748, py = 484, tier = CityTier.Town,      garrison = 1500, taxPerMonth = 30 },
@@ -73,10 +73,10 @@ namespace Fetih.Campaign
             new() { id = "kroya",         displayName = "Akçahisar",       factionId = "arnavut", px = 108, py = 150, tier = CityTier.Town,      garrison = 2000, taxPerMonth = 18 },
             new() { id = "mistra",        displayName = "Mistra",          factionId = "bizans",  px = 316, py = 686, tier = CityTier.Town,      garrison = 1500, taxPerMonth = 25 },
             new() { id = "egriboz",       displayName = "Eğriboz",         factionId = "venedik", px = 424, py = 506, tier = CityTier.Town,      garrison = 1800, taxPerMonth = 30,  isPort = true },
-            new() { id = "atina",         displayName = "Atina",           factionId = "venedik", px = 424, py = 568, tier = CityTier.Town,      garrison = 1500, taxPerMonth = 28,  isPort = true },
+            new() { id = "atina",         displayName = "Atina",           factionId = "venedik", px = 440, py = 548, tier = CityTier.Town,      garrison = 1500, taxPerMonth = 28,  isPort = true },
             new() { id = "midilli",       displayName = "Midilli",         factionId = "ceneviz", px = 642, py = 434, tier = CityTier.Town,      garrison = 1000, taxPerMonth = 22,  isPort = true },
             new() { id = "kandiye",       displayName = "Kandiye (Girit)", factionId = "venedik", px = 540, py = 824, tier = CityTier.Town,      garrison = 2400, taxPerMonth = 35,  isPort = true },
-            new() { id = "rodos",         displayName = "Rodos",           factionId = "rodos",   px = 804, py = 756, tier = CityTier.Town,      garrison = 2800, taxPerMonth = 28,  isPort = true },
+            new() { id = "rodos",         displayName = "Rodos",           factionId = "rodos",   px = 810, py = 728, tier = CityTier.Town,      garrison = 2800, taxPerMonth = 28,  isPort = true },
             new() { id = "kutahya",       displayName = "Kütahya",         factionId = "karaman", px = 972, py = 394, tier = CityTier.Town,      garrison = 3200, taxPerMonth = 38 },
         };
     }

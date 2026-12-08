@@ -1,37 +1,33 @@
-# FETİH: Konstantiniyye'den İslambol'a (Unity 3D — Bannerlord Tarzı)
+# FETİH: Konstantiniyye'den İslambol'a (Unity 6.3 LTS — Bannerlord Tarzı)
 
-Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönetilen, ardından Fatih ile Konstantiniyye'nin fethine ve serbest alternatif tarihe uzanan **Mount & Blade: Bannerlord tarzı 3D aksiyon / RPG / strateji oyunu** (Unity C#).
+Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönetilen, ardından Fatih ile Konstantiniyye'nin fethine ve serbest alternatif tarihe uzanan **Mount & Blade: Bannerlord tarzı 3D aksiyon / RPG / strateji oyunu** (Unity 6.3 LTS, URP, C#, %100 ücretsiz araçlar).
 
 > **Not:** İlk web prototipi `web-prototip` dalında arşivlenmiştir.
 
-## Kurulum ve Çalıştırma (İlk Açılış)
+## Kurulum ve Çalıştırma
 
-1. **Unity Hub**'ı indirip kur: https://unity.com/download
-2. Unity Hub → **Installs → Install Editor** kısmından **Unity 6 LTS (`6000.0.x`)** seç.
-   - **Önemli (Disk Alanı):** Kurulum konumunu **`F:\Unity\Editors`** yap (`C:` diskinde yer az, `F:` diskinde ~176 GB boş alan var).
-   - İstersen projeyi de OneDrive kilidi olmaması için `F:\OyunOne` klasörüne klonlayabilirsin:
-     ```powershell
-     git clone https://github.com/osmngns2007-create/OyunOne.git F:\OyunOne
-     ```
-3. Unity Hub → **Projects → Add → Add project from disk** ile `OyunOne` klasörünü seç ve aç.
-4. Unity açıldığında üst menüden tek tıkla haritayı oluştur:
+1. Projeyi **Unity 6.3 LTS (`6000.3.30f1`)** ile aç.
+2. `Assets/Scenes/CampaignMap.unity` sahnesi hazır olarak kaydedilmiştir — doğrudan **Play (▶)** tuşuna bas! (Tam ekran için oyun penceresinde **Shift + Space**.)
+3. Sahneyi baştan yeniden kurmak istersen üst menüden tek tıkla çalıştırabilirsin:
    - **`Fetih → 1. Sefer Haritasını Kur (Bannerlord Haritası)`**
-5. **Play (▶)** tuşuna bas!
 
 ## Kontroller (Bölüm 1: Sefer Haritası)
 | Eylem | Kontrol |
 |---|---|
-| Karakteri (Murad Han) yürüt | **Sol Tık** (hedefe git) veya **W A S D** |
+| Karakteri (Murad Han) yürüt | **Sol Tık** (hedefe/şehre git) veya **W A S D** |
 | Kamerayı döndür | **Sağ Tık + Sürükle** veya **Q / E** |
-| Haritada serbest gez | **Orta Tık + Sürükle** veya **Ok Tuşları** |
+| Haritada serbest gez | **Orta Tık + Sürükle** veya **Ok Tuşları** veya **Minimap'e Tıkla** |
 | Yakınlaş / Uzaklaş | **Fare Tekerleği** |
 | Murad Han'a geri odaklan | **F** |
 | Zamanı duraklat / hızlandır | **Boşluk / 1 / 2 / 3** |
+| Minimap'i aç / kapat | **M** |
+| Günün Saatini değiştir | Alt çubuktaki **☀ / 🌅 / 🌇** düğmesi (Sabah / Öğle / İkindi / Gün Batımı) |
 
-## Proje Yapısı
-- `Assets/MapData/` — Referans fotoğraftan üretilmiş 16-bit RAW yükseklik haritası (`1025×1025`), 2K uydu-atlas dokusu (`albedo.jpg`), 2K normal haritası (`normal.jpg`) ve deniz derinlik haritası (`water_depth.png`).
-- `Assets/Shaders/FetihWater.shader` — URP ve Built-in uyumlu gerçekçi deniz shader'ı (derinlik rengi, dalgalar, yansıma, kıyı köpüğü).
-- `Assets/Scripts/Campaign/` — Bannerlord harita kamerası (`CampaignCamera.cs`), karakter kontrolcüsü (`PlayerPartyController.cs`), şehir işaretçileri (`CityMarker.cs`), arayüz (`CampaignHUD.cs`), veri (`CampaignData.cs`).
-- `Assets/Editor/FetihMapBuilder.cs` — Tek tıkla tam 3D sahneyi kuran Unity Editor aracı.
-- `Assets/Art/Illustrations/` — Üretilmiş Sultan II. Murad, Şehzade Mehmed, Fatih portreleri ve tarihî olay çizimleri.
-- `Assets/Models/` — Kendi `.fbx` / `.glb` 3D modellerini ekleyeceğin klasör.
+## Bölüm 1 Özellikleri (Sefer Haritası)
+- **Unity 6 URP Pipeline:** HDR, MSAA 4×, 4 kademeli yumuşak gölgeler, ACES tonemapping, Bloom ve doğal Akdeniz renk derecelendirmesi.
+- **2049×2049 Hidrolik Erozyonlu 3D Arazi:** Referans haritaya birebir sadık kıyılar, 25 gerçek sıradağ (Pindos, Olimpos, Rodop, Uludağ, Kaz Dağları, Batı Toroslar) ve 12 düz verimli ova.
+- **8 Katmanlı Mat PBR Zemin:** Çayır, tarla, orman tabanı, Anadolu bozkırı, katmanlı kireçtaşı kayalık, alp karı, Akdeniz kumsalı ve Roma/Osmanlı taş yolları (URP `MaskMap` ile sıfır plastik parlama).
+- **25.000+ GPU-Instanced 3D Orman & Kaya:** Organik oyulmuş Akdeniz çamı, Balkan meşesi, Ege zeytini, Osmanlı servisi ve dağ kireçtaşı kayaları.
+- **Gerçekçi Su Sistemi:** 3 katmanlı normal haritalı deniz, kıyı köpüğü, 12 organik kıvrımlı akan 3D nehir (Meriç, Tunca, Arda, Vardar, Gediz, Büyük Menderes, Susurluk, Sakarya vb.) ve 5 doğal göl (Ohri, Prespa, İznik, Ulubat, Manyas).
+- **18 Mimari Şehir & Tarihî Sancaklar:** Konstantiniyye (üç katlı Theodosius surları, Ayasofya, Hipodrom, Valens Kemeri), Edirne (Üç Şerefeli & Eski Cami, Edirne Sarayı), Galata Kulesi, Bursa (Ulu Cami & Yeşil Türbe), Atina (Akropolis/Parthenon), Rodos Kalesi, Rumeli & Anadolu Hisarları, Haliç Zinciri, nehirlere dik taş köprüler ve 7 devletin dalgalanan tarihî sancakları.
+- **Canlı Dünya & HUD:** 12 Osmanlı kadırgası, süzülen bulutlar, dönen martılar, atlı Sultan II. Murad + 2 Sipahi muhafızı + nal tozu, portreli üst çubuk, hızlı şehir geçişi, stratejik bölge isimleri ve etkileşimli Minimap.
