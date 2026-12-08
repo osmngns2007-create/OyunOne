@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Fetih.Campaign;
 
@@ -36,6 +37,9 @@ namespace Fetih.EditorTools
 
             try
             {
+                EditorUtility.DisplayProgressBar("Fetih Harita Kurucu", "Render Pipeline (URP) ayarlanıyor...", 0.08f);
+                EnsureRenderPipelineAssigned();
+
                 EditorUtility.DisplayProgressBar("Fetih Harita Kurucu", "Harita dokuları ayarlanıyor...", 0.15f);
                 ConfigureTextures();
 
@@ -175,25 +179,63 @@ namespace Fetih.EditorTools
             return td;
         }
 
+        private static void EnsureRenderPipelineAssigned()
+        {
+            if (GraphicsSettings.defaultRenderPipeline != null) return;
+            // Unity'nin Assets içine oluşturduğu URP Asset'i otomatik bağla
+            string[] guids = AssetDatabase.FindAssets("t:RenderPipelineAsset");
+            if (guids.Length > 0)
+            {
+                var rp = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guids[0]));
+                if (rp != null)
+                {
+                    GraphicsSettings.defaultRenderPipeline = rp;
+                    QualitySettings.renderPipeline = rp;
+                }
+            }
+        }
+
         private static void SetupLightingAndSky()
         {
             var sunGo = new GameObject("SunLight");
             var sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = new Color(1.0f, 0.93f, 0.80f);
-            sun.intensity = 2.1f;
+            sun.intensity = 2.0f;
             sun.shadows = LightShadows.Soft;
             sunGo.transform.rotation = Quaternion.Euler(42f, -38f, 0f);
 
+            // Gerçekçi Akdeniz gökyüzü (pembe gökyüzünü tamamen önler)
+            Shader skyShader = Shader.Find("Skybox/Procedural");
+            if (skyShader != null)
+            {
+                const string dir = "Assets/MapData/Materials";
+                Directory.CreateDirectory(dir);
+                string skyPath = $"{dir}/FetihSky.mat";
+                Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+                if (skyMat == null)
+                {
+                    skyMat = new Material(skyShader);
+                    AssetDatabase.CreateAsset(skyMat, skyPath);
+                }
+                skyMat.SetFloat("_SunSize", 0.03f);
+                skyMat.SetFloat("_AtmosphereThickness", 1.15f);
+                skyMat.SetColor("_SkyTint", new Color(0.38f, 0.56f, 0.78f));
+                skyMat.SetColor("_GroundColor", new Color(0.32f, 0.34f, 0.36f));
+                skyMat.SetFloat("_Exposure", 1.15f);
+                EditorUtility.SetDirty(skyMat);
+                RenderSettings.skybox = skyMat;
+            }
+
             RenderSettings.sun = sun;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.60f, 0.72f, 0.86f);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.58f, 0.70f, 0.84f);
             RenderSettings.ambientEquatorColor = new Color(0.68f, 0.66f, 0.58f);
             RenderSettings.ambientGroundColor = new Color(0.28f, 0.25f, 0.19f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.79f, 0.85f, 0.88f);
-            RenderSettings.fogDensity = 0.00048f;
+            RenderSettings.fogColor = new Color(0.76f, 0.83f, 0.87f);
+            RenderSettings.fogDensity = 0.00045f;
         }
 
         private static void CreateWaterSurface()
@@ -238,6 +280,10 @@ namespace Fetih.EditorTools
                 mat.shader = waterShader;
             }
             mat.SetTexture("_DepthTex", AssetDatabase.LoadAssetAtPath<Texture2D>(WaterDepthPath));
+            mat.SetFloat("_WaveScale", 0.09f);
+            mat.SetFloat("_WaveSpeed", 0.35f);
+            mat.SetFloat("_FoamWidth", 0.09f);
+            mat.SetFloat("_SpecPower", 320f);
             EditorUtility.SetDirty(mat);
 
             var waterGo = new GameObject("FetihWater");
@@ -394,7 +440,12 @@ namespace Fetih.EditorTools
 
         private static Shader GetLitShader()
         {
-            return Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (GraphicsSettings.currentRenderPipeline != null)
+            {
+                var urp = Shader.Find("Universal Render Pipeline/Lit");
+                if (urp != null) return urp;
+            }
+            return Shader.Find("Standard");
         }
 
         private static Material GetOrCreateSolidMat(string name, Color color, float smoothness)

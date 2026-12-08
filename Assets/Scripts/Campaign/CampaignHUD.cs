@@ -103,11 +103,11 @@ namespace Fetih.Campaign
             if (campaignCamera != null && GUI.Button(new Rect(x + 226, y, 174, 28), "Murad Han'a Odaklan (F)", _btnStyle))
                 campaignCamera.FollowPlayer();
 
-            // ---- SOL ALT: KONTROL İPUCU ----
-            Rect hint = new Rect(12, Screen.height - 62, 310, 50);
+            // ---- SOL ÜST: KONTROL İPUCU (alt çubukla asla çakışmaz) ----
+            Rect hint = new Rect(12, 66, 265, 48);
             GUI.Box(hint, GUIContent.none, _panelStyle);
-            GUI.Label(new Rect(22, Screen.height - 56, 290, 42),
-                "Sol Tık / WASD: Karakteri yürüt\nSağ Tık / Q-E: Döndür  ·  Tekerlek: Yakınlaş", _bodyStyle);
+            GUI.Label(new Rect(20, 71, 250, 40),
+                "Sol Tık / WASD: Karakteri yürüt\nSağ Tık / Q-E: Döndür · Tekerlek: Zoom", _bodyStyle);
 
             // ---- SAĞ PANEL: YAKIN VEYA SEÇİLİ ŞEHİR ----
             CityMarker focus = player != null ? (player.nearbyCity != null ? player.nearbyCity : player.selectedCity) : null;
