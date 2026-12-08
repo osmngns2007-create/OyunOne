@@ -29,7 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _FlowSpeed: 0.05
+    - _FlowSpeed: 0.04
     - _IsLake: 1
     m_Colors:
     - _RiverColor: {r: 0.11, g: 0.39, b: 0.5, a: 0.86}

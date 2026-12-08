@@ -16,18 +16,18 @@ namespace Fetih.Campaign
         public Transform followTarget;
 
         [Header("Mesafe ve Açı (Bannerlord Stili)")]
-        public float distance = 110f;
-        public float minDistance = 24f;
-        public float maxDistance = 560f;
-        public float minPitch = 28f;
+        public float distance = 85f;
+        public float minDistance = 20f;
+        public float maxDistance = 880f;
+        public float minPitch = 26f;
         public float maxPitch = 68f;
         public float yaw = 0f;
 
         [Header("Hızlar")]
-        public float zoomSpeed = 280f;
+        public float zoomSpeed = 340f;
         public float rotateSpeed = 160f;
         public float keyRotateSpeed = 70f;
-        public float panSpeed = 180f;
+        public float panSpeed = 240f;
         public float smoothTime = 10f;
 
         private Vector3 _pivot;
@@ -41,7 +41,7 @@ namespace Fetih.Campaign
             if (followTarget != null)
                 _pivot = followTarget.position;
             else
-                _pivot = CampaignData.PxToWorld(656, 132, terrain); // Edirne
+                _pivot = CampaignData.LatLonToWorld(41.68f, 26.56f, terrain); // Edirne
 
             _desiredPivot = _pivot;
             _desiredDistance = distance;

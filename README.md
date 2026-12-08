@@ -1,6 +1,6 @@
 # FETİH: Konstantiniyye'den İslambol'a (Unity 6.3 LTS — Bannerlord Tarzı)
 
-Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönetilen, ardından Fatih ile Konstantiniyye'nin fethine ve serbest alternatif tarihe uzanan **Mount & Blade: Bannerlord tarzı 3D aksiyon / RPG / strateji oyunu** (Unity 6.3 LTS, URP, C#, %100 ücretsiz araçlar).
+Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönetilen, ardından Fatih ile Konstantiniyye'nin fethine, Anadolu birliğine ve serbest alternatif tarihe uzanan **Mount & Blade: Bannerlord tarzı 3D aksiyon / RPG / strateji oyunu** (Unity 6.3 LTS, URP, C#, %100 ücretsiz araçlar ve kamuya açık NASA uydu verileri).
 
 > **Not:** İlk web prototipi `web-prototip` dalında arşivlenmiştir.
 
@@ -11,7 +11,7 @@ Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönet
 3. Sahneyi baştan yeniden kurmak istersen üst menüden tek tıkla çalıştırabilirsin:
    - **`Fetih → 1. Sefer Haritasını Kur (Bannerlord Haritası)`**
 
-## Kontroller (Bölüm 1: Sefer Haritası)
+## Kontroller (Bölüm 1: Büyük Sefer Haritası)
 | Eylem | Kontrol |
 |---|---|
 | Karakteri (Murad Han) yürüt | **Sol Tık** (hedefe/şehre git) veya **W A S D** |
@@ -23,11 +23,10 @@ Fatih Sultan Mehmed'in doğumundan (1432) başlayıp Sultan II. Murad ile yönet
 | Minimap'i aç / kapat | **M** |
 | Günün Saatini değiştir | Alt çubuktaki **☀ / 🌅 / 🌇** düğmesi (Sabah / Öğle / İkindi / Gün Batımı) |
 
-## Bölüm 1 Özellikleri (Sefer Haritası)
-- **Unity 6 URP Pipeline:** HDR, MSAA 4×, 4 kademeli yumuşak gölgeler, ACES tonemapping, Bloom ve doğal Akdeniz renk derecelendirmesi.
-- **2049×2049 Hidrolik Erozyonlu 3D Arazi:** Referans haritaya birebir sadık kıyılar, 25 gerçek sıradağ (Pindos, Olimpos, Rodop, Uludağ, Kaz Dağları, Batı Toroslar) ve 12 düz verimli ova.
-- **8 Katmanlı Mat PBR Zemin:** Çayır, tarla, orman tabanı, Anadolu bozkırı, katmanlı kireçtaşı kayalık, alp karı, Akdeniz kumsalı ve Roma/Osmanlı taş yolları (URP `MaskMap` ile sıfır plastik parlama).
-- **25.000+ GPU-Instanced 3D Orman & Kaya:** Organik oyulmuş Akdeniz çamı, Balkan meşesi, Ege zeytini, Osmanlı servisi ve dağ kireçtaşı kayaları.
-- **Gerçekçi Su Sistemi:** 3 katmanlı normal haritalı deniz, kıyı köpüğü, 12 organik kıvrımlı akan 3D nehir (Meriç, Tunca, Arda, Vardar, Gediz, Büyük Menderes, Susurluk, Sakarya vb.) ve 5 doğal göl (Ohri, Prespa, İznik, Ulubat, Manyas).
-- **18 Mimari Şehir & Tarihî Sancaklar:** Konstantiniyye (üç katlı Theodosius surları, Ayasofya, Hipodrom, Valens Kemeri), Edirne (Üç Şerefeli & Eski Cami, Edirne Sarayı), Galata Kulesi, Bursa (Ulu Cami & Yeşil Türbe), Atina (Akropolis/Parthenon), Rodos Kalesi, Rumeli & Anadolu Hisarları, Haliç Zinciri, nehirlere dik taş köprüler ve 7 devletin dalgalanan tarihî sancakları.
-- **Canlı Dünya & HUD:** 12 Osmanlı kadırgası, süzülen bulutlar, dönen martılar, atlı Sultan II. Murad + 2 Sipahi muhafızı + nal tozu, portreli üst çubuk, hızlı şehir geçişi, stratejik bölge isimleri ve etkileşimli Minimap.
+## Bölüm 1 Özellikleri (1432 Balkanlar → Tam Anadolu & Doğu Anadolu Sefer Haritası)
+- **Gerçek NASA SRTM + GEBCO 4K Uydu Topografyası (`19.0°E–44.5°E × 34.5°N–44.5°N`):** Adriyatik ve Balkanlar'dan Yunanistan, Ege Adaları, Girit, Kıbrıs, Marmara, Boğazlar, Karadeniz, İç Anadolu, Toroslar ve Doğu Anadolu'ya (Diyarbakır, Erzurum, Van Gölü, Ağrı Dağı) kadar gerçek dünya yer şekilleri ve doğal, abartısız dağ oranları.
+- **Özel 4K Makro+Mikro URP Arazi Shader'ı (`Fetih/BannerlordTerrain`):** 4K gerçek iklim & DEM vadi gölgeleme haritası + 4K rölyef normal haritası + yakınlaşılınca netleşen PBR mikro doku ve doğal Akdeniz atmosferik derinliği (sıfır plastik parlama).
+- **16 Tarihî Devlet & Beylik (1432):** **Osmanlı Devleti**, **Akkoyunlu Devleti** (Diyarbakır, Erzincan, Erzurum, Harput, Mardin), **Karamanoğulları** (Konya, Kayseri, Alanya), **Candaroğulları** (Kastamonu, Sinop), **Dulkadiroğulları** (Maraş), **Ramazanoğulları** (Adana), **Karakoyunlu** (Van), **Memlük Sultanlığı** (Halep), **Trabzon Rum İmparatorluğu**, **Bizans**, **Ceneviz**, **Venedik**, **Rodos Şövalyeleri**, **Kıbrıs Krallığı**, **Sırp Despotluğu** ve **Arnavut Beylikleri** — her biri kendine özgü dalgalanan tarihî sancağıyla!
+- **36 Mimari Şehir + 32 Kırsal Köy, Kervansaray, Yel Değirmeni & Dağ Geçidi Kalesi:** Konstantiniyye (Theodosius surları, Ayasofya, Hipodrom, Haliç Zinciri), Edirne, Bursa (Ulu Cami & Yeşil Türbe), Konya (Mevlana Yeşil Kubbe), Diyarbakır (Kara Surlar), Erzurum (Çifte Minareli Medrese), Trabzon, Van Kalesi, Halep Kalesi, Selanik (Beyaz Kule), Atina (Akropolis/Parthenon), Rodos, Rumeli & Anadolu Hisarları, 7 taş köprü.
+- **50.000+ GPU-Instanced Orman & Kaya, 17 Gerçek Nehir & 11 Göl:** Tuna, Meriç, Vardar, Sakarya, Kızılırmak, Yeşilırmak, Gediz, Büyük Menderes, Seyhan, Ceyhan, Fırat, Murat, Dicle, Aras; Ohri, İznik, Ulubat, Manyas, Beyşehir, Eğirdir, Burdur, Tuz Gölü ve Van Gölü.
+- **Canlı Dünya:** 22 kadırga, 10 canlı AI süvari devriye ordusu (Osmanlı, Akkoyunlu, Karaman, Candar, Dulkadir, Karakoyunlu, Sırp), süzülen bulutlar, dönen martılar, atlı Sultan II. Murad birliği, portreli HUD, hızlı şehir geçişi ve etkileşimli Minimap.

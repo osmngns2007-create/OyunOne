@@ -55,16 +55,26 @@ namespace Fetih.Campaign
         private Texture2D _bgTex;
         private Texture2D _goldTex;
 
-        private static readonly (string name, float px, float py, bool isSea)[] RegionLabels =
+        private static readonly (string name, float lat, float lon, bool isSea)[] RegionLabels =
         {
-            ("MARMARA DENİZİ", 758, 254, true),
-            ("EGE DENİZİ",     536, 468, true),
-            ("KARADENİZ",      860, 118, true),
-            ("TRAKYA",         710, 176, false),
-            ("ANADOLU",        862, 420, false),
-            ("RUMELİ",         390, 152, false),
-            ("MORA",           292, 622, false),
-            ("GİRİT",          538, 845, false),
+            ("KARADENİZ",       42.90f, 34.00f, true),
+            ("MARMARA DENİZİ",  40.70f, 28.05f, true),
+            ("EGE DENİZİ",      38.50f, 25.10f, true),
+            ("AKDENİZ",         35.30f, 29.80f, true),
+            ("RUMELİ",          42.20f, 23.00f, false),
+            ("TRAKYA",          41.55f, 27.10f, false),
+            ("MORA",            37.45f, 22.25f, false),
+            ("GİRİT",           35.22f, 24.95f, false),
+            ("KIBRIS",          35.05f, 33.25f, false),
+            ("BATI ANADOLU",    39.10f, 28.80f, false),
+            ("İÇ ANADOLU",      39.00f, 33.60f, false),
+            ("KARAMAN",         37.65f, 33.10f, false),
+            ("CANDAROĞULLARI",  41.55f, 34.45f, false),
+            ("TRABZON",         40.85f, 39.20f, false),
+            ("DOĞU ANADOLU",    39.75f, 40.20f, false),
+            ("AKKOYUNLU",       38.25f, 40.35f, false),
+            ("KARAKOYUNLU",     38.90f, 43.30f, false),
+            ("MEMLÜKLER",       35.75f, 37.80f, false),
         };
 
         private void Update()
@@ -135,20 +145,20 @@ namespace Fetih.Campaign
             float sw = Screen.width, sh = Screen.height;
 
             // ---- 0) STRATEJİK BÖLGE & DENİZ İSİMLERİ (Uzaklaşılınca zarifçe belirir!) ----
-            if (campaignCamera != null && campaignCamera.distance > 210f && Camera.main != null)
+            if (campaignCamera != null && campaignCamera.distance > 220f && Camera.main != null)
             {
-                float alpha = Mathf.InverseLerp(210f, 340f, campaignCamera.distance) * 0.78f;
+                float alpha = Mathf.InverseLerp(220f, 380f, campaignCamera.distance) * 0.80f;
                 Camera cam = Camera.main;
                 foreach (var reg in RegionLabels)
                 {
-                    Vector3 wp = CampaignData.PxToWorld(reg.px, reg.py, terrain);
-                    wp.y = Mathf.Max(wp.y, CampaignData.SeaLevelY) + 12f;
+                    Vector3 wp = CampaignData.LatLonToWorld(reg.lat, reg.lon, terrain);
+                    wp.y = Mathf.Max(wp.y, CampaignData.SeaLevelY) + 10f;
                     Vector3 sp = cam.WorldToScreenPoint(wp);
                     if (sp.z <= 0f) continue;
                     float gy = sh - sp.y;
                     if (sp.x < 40 || sp.x > sw - 40 || gy < 75 || gy > sh - 65) continue;
                     Rect rr = new Rect(sp.x - 95, gy - 12, 190, 24);
-                    _regionStyle.normal.textColor = new Color(0f, 0f, 0f, alpha * 0.7f);
+                    _regionStyle.normal.textColor = new Color(0f, 0f, 0f, alpha * 0.72f);
                     GUI.Label(new Rect(rr.x + 1, rr.y + 1, rr.width, rr.height), reg.name, _regionStyle);
                     _regionStyle.normal.textColor = reg.isSea
                         ? new Color(0.76f, 0.91f, 0.98f, alpha)
@@ -188,20 +198,25 @@ namespace Fetih.Campaign
             GUI.Label(new Rect(sw - 260, 16, 240, 20), $"⚔ Ordu: {_armyCount:N0}", _titleStyle);
             GUI.Label(new Rect(sw - 260, 38, 240, 18), $"💰 Hazine: {_treasury:N0} Akçe", _bodyStyle);
 
-            // ---- 2) SOL ÜST: KISA KONTROL REHBERİ & HIZLI ŞEHİR GEÇİŞİ ----
-            Rect left = new Rect(12, 78, 232, 92);
+            // ---- 2) SOL ÜST: KISA KONTROL REHBERİ & HIZLI ŞEHİR / DEVLET GEÇİŞİ ----
+            Rect left = new Rect(12, 78, 250, 118);
             DrawFramedBox(left);
-            GUI.Label(new Rect(20, 82, 216, 36), "Sol Tık / WASD: Yürüt\nSağ Tık / Q-E: Döndür · Tekerlek: Zoom", _bodyStyle);
+            GUI.Label(new Rect(20, 82, 234, 34), "Sol Tık / WASD: Yürüt · Sağ Tık / Q-E: Döndür\nTekerlek: Zoom · M: Minimap", _bodyStyle);
 
             if (campaignCamera != null)
             {
-                float bx = 18f, by = 122f;
-                if (GUI.Button(new Rect(bx, by, 70, 20), "Edirne", _btnStyle)) FocusCity("edirne");
-                if (GUI.Button(new Rect(bx + 74, by, 76, 20), "Konstantin.", _btnStyle)) FocusCity("konstantiniyye");
-                if (GUI.Button(new Rect(bx + 154, by, 64, 20), "Bursa", _btnStyle)) FocusCity("bursa");
-                if (GUI.Button(new Rect(bx, by + 23, 70, 20), "Selanik", _btnStyle)) FocusCity("selanik");
-                if (GUI.Button(new Rect(bx + 74, by + 23, 76, 20), "Atina", _btnStyle)) FocusCity("atina");
-                if (GUI.Button(new Rect(bx + 154, by + 23, 64, 20), "Girit", _btnStyle)) FocusCity("kandiye");
+                float bx = 18f, by = 120f;
+                if (GUI.Button(new Rect(bx, by, 76, 21), "Edirne", _btnStyle)) FocusCity("edirne");
+                if (GUI.Button(new Rect(bx + 80, by, 80, 21), "Konstantin.", _btnStyle)) FocusCity("konstantiniyye");
+                if (GUI.Button(new Rect(bx + 164, by, 72, 21), "Bursa", _btnStyle)) FocusCity("bursa");
+
+                if (GUI.Button(new Rect(bx, by + 24, 76, 21), "Konya", _btnStyle)) FocusCity("konya");
+                if (GUI.Button(new Rect(bx + 80, by + 24, 80, 21), "Diyarbakır", _btnStyle)) FocusCity("diyarbakir");
+                if (GUI.Button(new Rect(bx + 164, by + 24, 72, 21), "Trabzon", _btnStyle)) FocusCity("trabzon");
+
+                if (GUI.Button(new Rect(bx, by + 48, 76, 21), "Erzurum", _btnStyle)) FocusCity("erzurum");
+                if (GUI.Button(new Rect(bx + 80, by + 48, 80, 21), "Kastamonu", _btnStyle)) FocusCity("kastamonu");
+                if (GUI.Button(new Rect(bx + 164, by + 48, 72, 21), "Atina", _btnStyle)) FocusCity("atina");
             }
 
             // ---- 3) ALT ORTA: BANNERLORD ZAMAN + IŞIK ÇUBUĞU ----
@@ -226,19 +241,19 @@ namespace Fetih.Campaign
             if (bw >= 510 && GUI.Button(new Rect(x + 466, y, 44, 28), "🗺", _btnStyle))
                 _showMinimap = !_showMinimap;
 
-            // ---- 4) SAĞ ALT: ETKİLEŞİMLİ MİNİMAP ----
+            // ---- 4) SAĞ ALT: ETKİLEŞİMLİ MİNİMAP (2:1 Balkanlar -> Doğu Anadolu) ----
             if (_showMinimap && minimapTexture != null && sw > 780 && sh > 460)
             {
-                float mw = 196f, mh = 173f;
+                float mw = 264f, mh = 136f;
                 Rect mr = new Rect(sw - mw - 14, sh - mh - 62, mw, mh);
                 DrawFramedBox(new Rect(mr.x - 3, mr.y - 3, mr.width + 6, mr.height + 6));
                 GUI.DrawTexture(mr, minimapTexture, ScaleMode.StretchToFill);
 
-                // Şehir noktaları
+                // Şehir noktaları (devlet renkleriyle!)
                 foreach (var c in CampaignData.Cities)
                 {
-                    float nx = c.px / CampaignData.RefImageWidth;
-                    float ny = c.py / CampaignData.RefImageHeight;
+                    float nx = Mathf.Clamp01((c.lon - CampaignData.LonMin) / (CampaignData.LonMax - CampaignData.LonMin));
+                    float ny = 1f - Mathf.Clamp01((c.lat - CampaignData.LatMin) / (CampaignData.LatMax - CampaignData.LatMin));
                     Color fc = CampaignData.Factions.TryGetValue(c.factionId, out var f) ? f.color : Color.white;
                     GUI.color = fc;
                     float sz = c.tier == CityTier.Town ? 4f : 6f;
@@ -248,11 +263,10 @@ namespace Fetih.Campaign
                 // Oyuncu (Murad Han) parlayan altın noktası
                 if (player != null)
                 {
-                    float px = Mathf.Clamp01(player.transform.position.x / CampaignData.TerrainWidth);
-                    float py = 1f - Mathf.Clamp01(player.transform.position.z / CampaignData.TerrainLength);
+                    Vector2 pn = CampaignData.WorldToNorm(player.transform.position);
                     float pulse = 6f + Mathf.Sin(Time.unscaledTime * 6f) * 1.5f;
                     GUI.color = new Color(1f, 0.92f, 0.45f, 1f);
-                    GUI.DrawTexture(new Rect(mr.x + px * mw - pulse * 0.5f, mr.y + py * mh - pulse * 0.5f, pulse, pulse), Texture2D.whiteTexture);
+                    GUI.DrawTexture(new Rect(mr.x + pn.x * mw - pulse * 0.5f, mr.y + pn.y * mh - pulse * 0.5f, pulse, pulse), Texture2D.whiteTexture);
                 }
                 GUI.color = Color.white;
 
@@ -262,8 +276,8 @@ namespace Fetih.Campaign
                 {
                     float u = Mathf.Clamp01((e.mousePosition.x - mr.x) / mw);
                     float v = Mathf.Clamp01((e.mousePosition.y - mr.y) / mh);
-                    Vector3 wp = CampaignData.PxToWorld(u * CampaignData.RefImageWidth, v * CampaignData.RefImageHeight, terrain);
-                    campaignCamera.FocusOn(wp, 145f);
+                    Vector3 wp = CampaignData.NormToWorld(u, v, terrain);
+                    campaignCamera.FocusOn(wp, 155f);
                     e.Use();
                 }
             }
@@ -300,7 +314,7 @@ namespace Fetih.Campaign
             {
                 if (c.id == cityId)
                 {
-                    campaignCamera.FocusOn(CampaignData.PxToWorld(c.px, c.py, terrain), 105f);
+                    campaignCamera.FocusOn(CampaignData.LatLonToWorld(c.lat, c.lon, terrain), 85f);
                     return;
                 }
             }

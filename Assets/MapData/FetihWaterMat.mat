@@ -37,11 +37,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _FoamWidth: 0.11
-    - _NormalStrength: 0.42
-    - _SpecPower: 360
-    - _WaveScale: 0.018
-    - _WaveSpeed: 0.035
+    - _FoamWidth: 0.09
+    - _NormalStrength: 0.38
+    - _SpecPower: 380
+    - _WaveScale: 0.022
+    - _WaveSpeed: 0.032
     m_Colors:
     - _BlackSeaColor: {r: 0.03, g: 0.13, b: 0.22, a: 0.99}
     - _DeepColor: {r: 0.04, g: 0.21, b: 0.34, a: 0.98}

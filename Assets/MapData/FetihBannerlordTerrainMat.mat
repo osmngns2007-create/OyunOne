@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: FetihBannerlordTerrainMat
+  m_Shader: {fileID: 4800000, guid: 49d1d8552df103345b6c7e4d77b83046, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _DetailEarth:
+        m_Texture: {fileID: 2800000, guid: b5181fadaf8f47e47a10f0567d7eb785, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailEarthN:
+        m_Texture: {fileID: 2800000, guid: 42132db9b64eafd448602d9fbb9b14b5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailGrass:
+        m_Texture: {fileID: 2800000, guid: 9287693373cfd664396cfe5407ee260c, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailGrassN:
+        m_Texture: {fileID: 2800000, guid: afefc86701509f9438941d3c07b50c62, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailRoad:
+        m_Texture: {fileID: 2800000, guid: 682b27cbe0c40da49a8d797918308b8a, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailRoadN:
+        m_Texture: {fileID: 2800000, guid: 8f56c77832ef4204d97ff1556766bdd2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailRock:
+        m_Texture: {fileID: 2800000, guid: 53effc1b92397524a9354826d7b15f98, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailRockN:
+        m_Texture: {fileID: 2800000, guid: 1dafd506041d2784e8c1a380b30e0538, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailSplat:
+        m_Texture: {fileID: 2800000, guid: 267ea467804e7064187557cc5c5afb6e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MacroAlbedo:
+        m_Texture: {fileID: 2800000, guid: ea6472a8a6757f14f8718c3c043a35e8, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MacroNormal:
+        m_Texture: {fileID: 2800000, guid: 9bff09a48c70f0a45bdc8150d5072a87, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _DetailAlbedoStr: 0.38
+    - _DetailNormalStr: 0.58
+    - _DetailScale: 0.045
+    - _HazeEnd: 2450
+    - _HazeMax: 0.26
+    - _HazeStart: 420
+    - _MacroNormalStr: 0.8
+    m_Colors:
+    - _HazeColor: {r: 0.66, g: 0.76, b: 0.84, a: 1}
+    - _TerrainSize: {r: 2600, g: 56, b: 1340, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

@@ -105,8 +105,8 @@ Shader "Fetih/RealisticWater"
                 Light mainLight = GetMainLight();
                 float3 L = normalize(mainLight.direction);
 
-                // Regional depth absorption: turquoise cove -> Aegean sapphire -> Deep Med / Black Sea indigo
-                float blackSea = smoothstep(0.68, 0.88, IN.uv.x) * smoothstep(0.72, 0.90, IN.uv.y);
+                // Regional depth absorption: turquoise cove -> Aegean/Med sapphire -> Deep Black Sea indigo
+                float blackSea = smoothstep(0.30, 0.42, IN.uv.x) * (1.0 - smoothstep(0.84, 0.92, IN.uv.x)) * smoothstep(0.64, 0.76, IN.uv.y);
                 half3 deepCol = lerp(_DeepColor.rgb, _BlackSeaColor.rgb, blackSea);
                 half3 waterCol = lerp(_ShallowColor.rgb, _MidColor.rgb, smoothstep(0.01, 0.28, depth));
                 waterCol = lerp(waterCol, deepCol, smoothstep(0.24, 0.78, depth));

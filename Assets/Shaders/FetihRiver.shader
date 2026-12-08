@@ -67,9 +67,9 @@ Shader "Fetih/RiverWater"
                 float nh = saturate(dot(N, normalize(L + V)));
                 col += mainLight.color * pow(nh, 220.0) * 1.1;
 
-                // Soft bank feathering
+                // Crisp lake shorelines + soft river bank feathering
                 float edge = _IsLake > 0.5
-                    ? 1.0 - smoothstep(0.60, 1.0, length(IN.uv * 2.0 - 1.0))
+                    ? 1.0 - smoothstep(0.84, 1.0, length(IN.uv * 2.0 - 1.0))
                     : smoothstep(0.0, 0.34, IN.uv.x) * smoothstep(1.0, 0.66, IN.uv.x);
 
                 col = MixFog(col, IN.fogCoord);
