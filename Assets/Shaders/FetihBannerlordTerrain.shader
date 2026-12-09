@@ -40,6 +40,7 @@ Shader "Fetih/BannerlordTerrain"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -163,15 +164,28 @@ Shader "Fetih/BannerlordTerrain"
                     wGrass /= wSum; wForest /= wSum; wRock /= wSum; wEarth /= wSum; wRoad /= wSum;
 
                     float2 wp = IN.positionWS.xz;
-                    float nearSc = _DetailScale;
-                    float midSc  = _DetailScale * 0.31;
+                    float nearSc  = _DetailScale;
+                    float midSc   = _DetailScale * 0.31;
+                    float ultraSc = _DetailScale * 2.55;
+                    float ultraW  = 1.0 - smoothstep(18.0, 95.0, camDist);
 
                     // Sample ALL 5 real 2K CC0 photographed PBR textures (full color + 2K normal maps!)
                     half3 cGrass  = SampleDualColor(TEXTURE2D_ARGS(_DetailGrass,  sampler_DetailGrass),  wp, nearSc, midSc, nearWeight);
                     half3 cForest = SampleDualColor(TEXTURE2D_ARGS(_DetailForest, sampler_DetailForest), wp, nearSc * 1.05, midSc, nearWeight);
                     half3 cEarth  = SampleDualColor(TEXTURE2D_ARGS(_DetailEarth,  sampler_DetailEarth),  wp, nearSc * 0.92, midSc, nearWeight);
-                    half3 cRoad   = SampleDualColor(TEXTURE2D_ARGS(_DetailRoad,   sampler_DetailRoad),   wp, nearSc * 1.55, midSc * 1.4, nearWeight);
-                    half3 cRock   = SampleTriplanarColor(TEXTURE2D_ARGS(_DetailRock, sampler_DetailRock), IN.positionWS, baseN, nearSc * 0.78);
+                    half3 cRoad   = SampleDualColor(TEXTURE2D_ARGS(_DetailRoad,   sampler_DetailRoad),   wp, nearSc * 1.65, midSc * 1.4, nearWeight);
+                    half3 cRock   = SampleTriplanarColor(TEXTURE2D_ARGS(_DetailRock, sampler_DetailRock), IN.positionWS, baseN, nearSc * 0.85);
+
+                    // Inject razor-sharp close-up micro-grain when camera zooms low to ground!
+                    if (ultraW > 0.02)
+                    {
+                        half3 uG = SAMPLE_TEXTURE2D(_DetailGrass, sampler_DetailGrass, wp * ultraSc).rgb;
+                        half3 uR = SAMPLE_TEXTURE2D(_DetailRock,  sampler_DetailRock,  wp * ultraSc * 0.9).rgb;
+                        half3 uE = SAMPLE_TEXTURE2D(_DetailEarth, sampler_DetailEarth, wp * ultraSc).rgb;
+                        cGrass = lerp(cGrass, cGrass * (uG * 1.65 + 0.25), ultraW * 0.42);
+                        cRock  = lerp(cRock,  cRock  * (uR * 1.65 + 0.25), ultraW * 0.45);
+                        cEarth = lerp(cEarth, cEarth * (uE * 1.65 + 0.25), ultraW * 0.40);
+                    }
 
                     half3 microCol = cGrass * wGrass + cForest * wForest + cRock * wRock + cEarth * wEarth + cRoad * wRoad;
 
@@ -204,8 +218,13 @@ Shader "Fetih/BannerlordTerrain"
                 float shadow = lerp(0.30, 1.0, mainLight.shadowAttenuation);
 
                 float upT = saturate(finalN.y * 0.5 + 0.5);
-                half3 ambient = lerp(unity_AmbientGround.rgb * 0.95, unity_AmbientSky.rgb * 1.15, upT);
-                half3 lit = albedo * (ambient * 0.70 + mainLight.color * wrappedNdl * shadow * 0.98);
+                half3 ambient = SampleSH(finalN) * 0.82;
+                float ssao = 1.0;
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    float2 screenUV = GetNormalizedScreenSpaceUV(IN.positionCS);
+                    ssao = SampleAmbientOcclusion(screenUV);
+                #endif
+                half3 lit = albedo * (ambient * lerp(0.32, 1.0, ssao) + mainLight.color * wrappedNdl * shadow * lerp(0.55, 1.0, ssao) * 0.98);
 
                 // Subtle alpine snow crystal glint ONLY on high snow peaks
                 float snowMask = smoothstep(0.74, 0.88, min(macroCol.r, min(macroCol.g, macroCol.b)));
@@ -255,6 +274,50 @@ Shader "Fetih/BannerlordTerrain"
                 return OUT;
             }
             half4 ShadowPassFragment(Varyings IN) : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; };
+            Varyings vert(Attributes IN) { Varyings OUT; OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz); return OUT; }
+            half frag(Varyings IN) : SV_Target { return IN.positionCS.z; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; };
+            Varyings vert(Attributes IN)
+            {
+                Varyings OUT;
+                OUT.positionCS = TransformObjectToHClip(IN.positionOS.xyz);
+                OUT.normalWS = TransformObjectToWorldNormal(IN.normalOS);
+                return OUT;
+            }
+            half4 frag(Varyings IN) : SV_Target
+            {
+                return half4(NormalizeNormalPerPixel(IN.normalWS), 0.0);
+            }
             ENDHLSL
         }
     }

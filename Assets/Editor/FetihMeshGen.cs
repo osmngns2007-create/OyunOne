@@ -30,6 +30,7 @@ namespace Fetih.EditorTools
             public Material seljukStone;
             public Material roofTile;
             public Material roofTileDark;
+            public Material roofSlate;
             public Material leadDome;
             public Material marble;
             public Material gold;
@@ -120,10 +121,26 @@ namespace Fetih.EditorTools
             var barkNor     = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Arch/tree_bark_normal.png");
             var cobbleTex   = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/road_albedo.jpg");
             var cobbleNor   = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/road_normal.png");
-            var foliageTex  = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Arch/tree_foliage.jpg");
             var rockTex     = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/rock_albedo.jpg");
             var rockNor     = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/rock_normal.png");
+            var coniferTex  = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Foliage/conifer_card_rgba.png");
+            var coniferNor  = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Foliage/fir_twig_normal.png");
+            var cypressTex  = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Foliage/cypress_card_rgba.png");
+            var oakTex      = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Foliage/broadleaf_card_rgba.png");
+            var oakNor      = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Foliage/oak_leaves_normal.png");
+            var foliageSh   = Shader.Find("Fetih/RealisticFoliage") ?? GetLitShader();
             var bannerSh    = Shader.Find("Fetih/WavingBanner");
+
+            Material MakeFoliageMat(string name, Texture2D cardTex, Texture2D normTex, Color tint, Color varTint, Color sssCol, float cutoff = 0.34f)
+            {
+                var mat = MakeMat(name, tint, 0.05f, 0f, cardTex, null, foliageSh, normTex, 0.80f);
+                if (mat.HasProperty("_VarColor"))          mat.SetColor("_VarColor", varTint);
+                if (mat.HasProperty("_TranslucencyColor")) mat.SetColor("_TranslucencyColor", sssCol);
+                if (mat.HasProperty("_Cutoff"))            mat.SetFloat("_Cutoff", cutoff);
+                if (mat.HasProperty("_WindAmp"))           mat.SetFloat("_WindAmp", 0.048f);
+                EditorUtility.SetDirty(mat);
+                return mat;
+            }
 
             var banners = new Dictionary<string, Material>();
             var bannerFiles = new (string fid, string file)[]
@@ -150,25 +167,26 @@ namespace Fetih.EditorTools
                 stoneDark      = MakeMat("Arch_StoneDark",  new Color(0.68f, 0.64f, 0.58f), 0.08f, 0f, ashlarTex, new Vector2(1.8f, 1.4f), null, ashlarNor, 1.30f),
                 basaltDark     = MakeMat("Arch_BasaltDark", new Color(0.32f, 0.31f, 0.31f), 0.10f, 0f, ashlarTex, new Vector2(2.0f, 1.4f), null, ashlarNor, 1.40f),
                 seljukStone    = MakeMat("Arch_Seljuk",     new Color(0.92f, 0.80f, 0.64f), 0.10f, 0f, ashlarTex, new Vector2(1.8f, 1.4f), null, ashlarNor, 1.20f),
-                roofTile       = MakeMat("Arch_RoofTile",   new Color(0.96f, 0.88f, 0.82f), 0.14f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.35f),
-                roofTileDark   = MakeMat("Arch_RoofDark",   new Color(0.74f, 0.58f, 0.50f), 0.12f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.35f),
-                leadDome       = MakeMat("Arch_LeadDome",   new Color(0.42f, 0.48f, 0.53f), 0.48f, 0.44f),
-                marble         = MakeMat("Arch_Marble",     new Color(0.88f, 0.85f, 0.79f), 0.32f, 0f, plasterTex, new Vector2(1f, 1f), null, plasterNor, 0.4f),
-                gold           = MakeMat("Arch_Gold",       new Color(0.86f, 0.68f, 0.22f), 0.78f, 0.90f),
-                hagiaBrick     = MakeMat("Arch_Hagia",      new Color(0.84f, 0.56f, 0.44f), 0.08f, 0f, byzTex,    new Vector2(2.0f, 2.0f), null, byzNor, 1.1f),
-                wood           = MakeMat("Arch_Wood",       new Color(0.46f, 0.34f, 0.24f), 0.08f, 0f, barkTex,   new Vector2(1f, 1f), null, barkNor, 0.9f),
-                turquoise      = MakeMat("Arch_Turquoise",  new Color(0.12f, 0.54f, 0.48f), 0.58f, 0.14f),
-                plaster        = MakeMat("Arch_Plaster",    new Color(0.92f, 0.88f, 0.80f), 0.06f, 0f, plasterTex, new Vector2(1.5f, 1.5f), null, plasterNor, 0.85f),
-                plasterWarm    = MakeMat("Arch_PlasterWarm",new Color(0.88f, 0.78f, 0.64f), 0.06f, 0f, plasterTex, new Vector2(1.5f, 1.5f), null, plasterNor, 0.85f),
-                cobblePlaza    = MakeMat("Arch_CobblePlaza",new Color(0.82f, 0.78f, 0.70f), 0.06f, 0f, cobbleTex,  new Vector2(6f, 6f), null, cobbleNor, 1.15f),
-                tentCream      = MakeMat("Arch_TentCream",  new Color(0.86f, 0.80f, 0.66f), 0.05f, 0f),
-                tentCrimson    = MakeMat("Arch_TentCrimson",new Color(0.64f, 0.16f, 0.14f), 0.05f, 0f),
-                rockOutcrop    = MakeMat("Env_RockOutcrop", new Color(0.92f, 0.89f, 0.84f), 0.03f, 0f, rockTex,   new Vector2(1.4f, 1.4f), null, rockNor, 1.25f),
-                bark           = MakeMat("Tree_Bark",       new Color(0.55f, 0.44f, 0.34f), 0.04f, 0f, barkTex,   new Vector2(1f, 2f), null, barkNor, 1.0f),
-                pineLeaf       = MakeMat("Tree_Pine",       new Color(0.20f, 0.31f, 0.16f), 0.03f, 0f, foliageTex, new Vector2(2f, 2f)),
-                oakLeaf        = MakeMat("Tree_Oak",        new Color(0.29f, 0.39f, 0.19f), 0.03f, 0f, foliageTex, new Vector2(2f, 2f)),
-                oliveLeaf      = MakeMat("Tree_Olive",      new Color(0.37f, 0.42f, 0.27f), 0.04f, 0f, foliageTex, new Vector2(2f, 2f)),
-                cypressLeaf    = MakeMat("Tree_Cypress",    new Color(0.15f, 0.26f, 0.14f), 0.04f, 0f, foliageTex, new Vector2(1.5f, 2.5f)),
+                roofTile       = MakeMat("Arch_RoofTile",   new Color(0.56f, 0.42f, 0.34f), 0.08f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.35f),
+                roofTileDark   = MakeMat("Arch_RoofDark",   new Color(0.41f, 0.33f, 0.28f), 0.08f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.35f),
+                roofSlate      = MakeMat("Arch_RoofSlate",  new Color(0.48f, 0.46f, 0.42f), 0.09f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.25f),
+                leadDome       = MakeMat("Arch_LeadDome",   new Color(0.39f, 0.44f, 0.48f), 0.24f, 0.22f),
+                marble         = MakeMat("Arch_Marble",     new Color(0.84f, 0.81f, 0.75f), 0.24f, 0f, plasterTex, new Vector2(1f, 1f), null, plasterNor, 0.4f),
+                gold           = MakeMat("Arch_Gold",       new Color(0.82f, 0.64f, 0.22f), 0.68f, 0.82f),
+                hagiaBrick     = MakeMat("Arch_Hagia",      new Color(0.74f, 0.50f, 0.40f), 0.08f, 0f, byzTex,    new Vector2(2.0f, 2.0f), null, byzNor, 1.1f),
+                wood           = MakeMat("Arch_Wood",       new Color(0.40f, 0.29f, 0.20f), 0.08f, 0f, barkTex,   new Vector2(1f, 1f), null, barkNor, 0.9f),
+                turquoise      = MakeMat("Arch_Turquoise",  new Color(0.14f, 0.45f, 0.39f), 0.30f, 0.08f),
+                plaster        = MakeMat("Arch_Plaster",    new Color(0.82f, 0.78f, 0.70f), 0.05f, 0f, plasterTex, new Vector2(1.5f, 1.5f), null, plasterNor, 0.85f),
+                plasterWarm    = MakeMat("Arch_PlasterWarm",new Color(0.75f, 0.67f, 0.56f), 0.05f, 0f, plasterTex, new Vector2(1.5f, 1.5f), null, plasterNor, 0.85f),
+                cobblePlaza    = MakeMat("Arch_CobblePlaza",new Color(0.74f, 0.70f, 0.62f), 0.06f, 0f, cobbleTex,  new Vector2(6f, 6f), null, cobbleNor, 1.15f),
+                tentCream      = MakeMat("Arch_TentCream",  new Color(0.78f, 0.73f, 0.62f), 0.05f, 0f),
+                tentCrimson    = MakeMat("Arch_TentCrimson",new Color(0.52f, 0.17f, 0.15f), 0.05f, 0f),
+                rockOutcrop    = MakeMat("Env_RockOutcrop", new Color(0.86f, 0.83f, 0.78f), 0.04f, 0f, rockTex,   new Vector2(1.4f, 1.4f), null, rockNor, 1.25f),
+                bark           = MakeMat("Tree_Bark",       new Color(0.44f, 0.34f, 0.25f), 0.04f, 0f, barkTex,   new Vector2(1f, 2f), null, barkNor, 1.0f),
+                pineLeaf       = MakeFoliageMat("Tree_Pine",    coniferTex, coniferNor, new Color(0.34f, 0.48f, 0.25f), new Color(0.24f, 0.36f, 0.18f), new Color(0.18f, 0.30f, 0.10f), 0.14f),
+                oakLeaf        = MakeFoliageMat("Tree_Oak",     oakTex,     oakNor,     new Color(0.44f, 0.56f, 0.26f), new Color(0.36f, 0.45f, 0.20f), new Color(0.24f, 0.34f, 0.10f), 0.18f),
+                oliveLeaf      = MakeFoliageMat("Tree_Olive",   oakTex,     oakNor,     new Color(0.46f, 0.52f, 0.34f), new Color(0.38f, 0.44f, 0.28f), new Color(0.22f, 0.28f, 0.14f), 0.18f),
+                cypressLeaf    = MakeFoliageMat("Tree_Cypress", cypressTex, coniferNor, new Color(0.26f, 0.40f, 0.21f), new Color(0.20f, 0.32f, 0.16f), new Color(0.14f, 0.24f, 0.08f), 0.14f),
                 sail           = MakeMat("Ship_Sail",       new Color(0.86f, 0.81f, 0.70f), 0.06f, 0f),
                 horseWhite     = MakeMat("Horse_White",     new Color(0.85f, 0.82f, 0.77f), 0.22f, 0f),
                 horseBrown     = MakeMat("Horse_Brown",     new Color(0.36f, 0.21f, 0.12f), 0.20f, 0f),
@@ -182,42 +200,75 @@ namespace Fetih.EditorTools
         }
 
         // ============================================================
-        //  1) 4 ORGANİK 3D AĞAÇ + 1 KAYAÇ PREFABI (Terrain GPU Instanced!)
+        //  1) 4 DOLGUN YAPRAK-KARTLI 3D AĞAÇ + SOLID 360° PHOTOSCANNED 3D KAYA PREFABI!
         // ============================================================
         public static GameObject[] CreateTreePrefabs(ArchMaterials m)
         {
             Directory.CreateDirectory(PrefabDir);
             return new[]
             {
-                BuildTreePrefab("Tree_Pine",    m.bark, m.pineLeaf,    0),
-                BuildTreePrefab("Tree_Oak",     m.bark, m.oakLeaf,     1),
-                BuildTreePrefab("Tree_Olive",   m.bark, m.oliveLeaf,   2),
-                BuildTreePrefab("Tree_Cypress", m.bark, m.cypressLeaf, 3),
-                BuildRockPrefab("Rock_Outcrop", m.rockOutcrop),
+                BuildFoliageCardTreePrefab("Tree_Pine",    m.bark, m.pineLeaf,    0),
+                BuildFoliageCardTreePrefab("Tree_Oak",     m.bark, m.oakLeaf,     1),
+                BuildFoliageCardTreePrefab("Tree_Olive",   m.bark, m.oliveLeaf,   2),
+                BuildFoliageCardTreePrefab("Tree_Cypress", m.bark, m.cypressLeaf, 3),
+                BuildPolyHavenRockPrefab("Boulder_01",
+                    "Assets/Models/PolyHaven/boulder_01/boulder_01.fbx",
+                    "Assets/Models/PolyHaven/boulder_01/textures/boulder_01_diff_1k.jpg",
+                    "Assets/Models/PolyHaven/boulder_01/textures/boulder_01_nor_gl_1k.exr",
+                    m.rockOutcrop, 0.72f),
             };
         }
 
-        private static GameObject BuildRockPrefab(string name, Material rockMat)
+        private static GameObject BuildPolyHavenRockPrefab(string name, string fbxPath, string diffPath, string norPath, Material fallbackMat, float targetSize)
         {
             string prefabPath = $"{PrefabDir}/{name}.prefab";
             string meshDir = $"{GenDir}/Meshes";
             Directory.CreateDirectory(meshDir);
             string meshPath = $"{meshDir}/{name}_Mesh.asset";
 
-            var temp = new GameObject(name + "_Tmp");
-            var filters = new List<MeshFilter>
+            var diffTex = AssetDatabase.LoadAssetAtPath<Texture2D>(diffPath);
+            var norTex  = AssetDatabase.LoadAssetAtPath<Texture2D>(norPath);
+            Material rockMat = diffTex != null
+                ? MakeMat($"Mat_{name}", new Color(0.92f, 0.90f, 0.86f), 0.06f, 0f, diffTex, null, null, norTex, 1.25f)
+                : fallbackMat;
+
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            Mesh srcMesh = null;
+            if (fbx != null)
             {
-                AddOrganicLump(temp.transform, "CragMain",  new Vector3(0f, 0.45f, 0f),    new Vector3(1.8f, 1.35f, 1.5f), rockMat, 71, 0.34f),
-                AddOrganicLump(temp.transform, "CragSide1", new Vector3(0.85f, 0.2f, 0.4f), new Vector3(1.1f, 0.9f, 1.0f),  rockMat, 97, 0.32f),
-            };
+                var mf = fbx.GetComponentInChildren<MeshFilter>();
+                if (mf != null) srcMesh = mf.sharedMesh;
+            }
+
             Mesh combined = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
             if (combined == null) { combined = new Mesh { name = name + "_Mesh" }; AssetDatabase.CreateAsset(combined, meshPath); }
             combined.Clear();
-            Mesh tmpM = CombineGroup(filters);
-            combined.vertices = tmpM.vertices; combined.normals = tmpM.normals; combined.uv = tmpM.uv; combined.triangles = tmpM.triangles;
-            combined.RecalculateNormals(); combined.RecalculateBounds();
+
+            if (srcMesh != null)
+            {
+                Bounds b = srcMesh.bounds;
+                float maxDim = Mathf.Max(0.01f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
+                float sc = (targetSize * 6.5f) / maxDim;
+                Vector3 centerOff = new Vector3(-b.center.x, -b.min.y - b.size.y * 0.14f, -b.center.z);
+                var verts = srcMesh.vertices;
+                for (int i = 0; i < verts.Length; i++) verts[i] = (verts[i] + centerOff) * sc;
+                combined.vertices = verts;
+                combined.normals  = srcMesh.normals;
+                combined.tangents = srcMesh.tangents;
+                combined.uv       = srcMesh.uv;
+                combined.triangles = srcMesh.triangles;
+                combined.RecalculateBounds();
+            }
+            else
+            {
+                var temp = new GameObject(name + "_Tmp");
+                var filters = new List<MeshFilter> { AddOrganicLump(temp.transform, "CragMain", new Vector3(0f, 0.45f, 0f), new Vector3(2.2f, 1.5f, 1.8f), rockMat, 71, 0.34f) };
+                Mesh tmpM = CombineGroup(filters);
+                combined.vertices = tmpM.vertices; combined.normals = tmpM.normals; combined.uv = tmpM.uv; combined.triangles = tmpM.triangles;
+                combined.RecalculateNormals(); combined.RecalculateBounds();
+                Object.DestroyImmediate(tmpM); Object.DestroyImmediate(temp);
+            }
             EditorUtility.SetDirty(combined);
-            Object.DestroyImmediate(tmpM); Object.DestroyImmediate(temp);
 
             var root = new GameObject(name);
             root.AddComponent<MeshFilter>().sharedMesh = combined;
@@ -227,59 +278,134 @@ namespace Fetih.EditorTools
             return prefab;
         }
 
-        private static GameObject BuildTreePrefab(string name, Material barkMat, Material leafMat, int kind)
+        // Gerçek fotoğraflı Alpha-Cutout Dal/Yaprak Kartlı AAA 3D Ağaç Üretici (SIFIR brokoli küre & koni!)
+        private static GameObject BuildFoliageCardTreePrefab(string name, Material barkMat, Material leafMat, int kind)
         {
             string prefabPath = $"{PrefabDir}/{name}.prefab";
             string meshDir = $"{GenDir}/Meshes";
             Directory.CreateDirectory(meshDir);
-            string meshPath = $"{meshDir}/{name}_Mesh.asset";
+            string meshPath = $"{meshDir}/{name}_CardMesh.asset";
 
             var tempRoot = new GameObject(name + "_Tmp");
             var barkObjs = new List<MeshFilter>();
-            var leafObjs = new List<MeshFilter>();
+            var cardVerts = new List<Vector3>();
+            var cardUvs   = new List<Vector2>();
+            var cardTris  = new List<int>();
+            var rng = new System.Random(name.GetHashCode() ^ 1453);
 
-            if (kind == 0)
+            void AddFoliageCard(Vector3 pivot, Quaternion rot, float width, float height, float bendY = -0.14f)
             {
-                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.12f, 0.22f, 1.7f, 5, new Vector3(0, 0.65f, 0)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "T1", leafMat, 0.22f, 1.38f, 1.6f, 7, new Vector3( 0.04f, 1.7f,  0.03f)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "T2", leafMat, 0.16f, 1.15f, 1.5f, 7, new Vector3(-0.04f, 2.6f, -0.02f)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "T3", leafMat, 0.10f, 0.88f, 1.4f, 7, new Vector3( 0.03f, 3.45f, 0.02f)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "T4", leafMat, 0.05f, 0.60f, 1.2f, 6, new Vector3(-0.02f, 4.25f, 0f)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "T5", leafMat, 0.01f, 0.34f, 0.9f, 6, new Vector3( 0f,    4.95f, 0f)).GetComponent<MeshFilter>());
+                // Slightly curved 2-segment leaf card (6 verts, 4 tris) so silhouettes stay full from ANY camera angle!
+                int i0 = cardVerts.Count;
+                float hw = width * 0.5f;
+                Vector3[] lp =
+                {
+                    new(-hw, 0f,     0f),
+                    new( hw, 0f,     0f),
+                    new(-hw, height * 0.52f, bendY * 0.35f),
+                    new( hw, height * 0.52f, bendY * 0.35f),
+                    new(-hw, height, bendY),
+                    new( hw, height, bendY),
+                };
+                Vector2[] lu = { new(0, 0), new(1, 0), new(0, 0.52f), new(1, 0.52f), new(0, 1), new(1, 1) };
+                for (int k = 0; k < 6; k++) { cardVerts.Add(pivot + rot * lp[k]); cardUvs.Add(lu[k]); }
+                cardTris.AddRange(new[] { i0, i0 + 2, i0 + 1, i0 + 1, i0 + 2, i0 + 3, i0 + 2, i0 + 4, i0 + 3, i0 + 3, i0 + 4, i0 + 5 });
             }
-            else if (kind == 1)
+
+            if (kind == 0) // PINE / FIR (dolgun, gür, katmanlı Bannerlord çamı!)
             {
-                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.14f, 0.26f, 1.8f, 5, new Vector3(0, 0.8f, 0)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C1", new Vector3( 0f,    2.45f,  0f),    new Vector3(1.22f, 0.90f, 1.18f), leafMat, 11, 0.28f));
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C2", new Vector3( 0.72f, 2.25f,  0.42f), new Vector3(0.84f, 0.72f, 0.82f), leafMat, 29, 0.30f));
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C3", new Vector3(-0.66f, 2.18f, -0.48f), new Vector3(0.82f, 0.68f, 0.80f), leafMat, 47, 0.28f));
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C4", new Vector3(-0.22f, 2.88f,  0.38f), new Vector3(0.76f, 0.62f, 0.74f), leafMat, 63, 0.26f));
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C5", new Vector3( 0.28f, 2.05f, -0.55f), new Vector3(0.72f, 0.58f, 0.70f), leafMat, 79, 0.27f));
+                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.07f, 0.22f, 4.2f, 6, new Vector3(0, 1.9f, 0)).GetComponent<MeshFilter>());
+                float[] tierY   = { 0.85f, 1.65f, 2.45f, 3.25f, 3.95f };
+                float[] tierW   = { 3.50f, 3.05f, 2.55f, 1.95f, 1.35f };
+                float[] tierH   = { 3.15f, 2.75f, 2.30f, 1.85f, 1.60f };
+                int[]   tierCnt = { 7, 6, 6, 5, 4 };
+                for (int t = 0; t < tierY.Length; t++)
+                {
+                    for (int k = 0; k < tierCnt[t]; k++)
+                    {
+                        float yaw = (k / (float)tierCnt[t]) * 360f + t * 31f + (float)(rng.NextDouble() * 20 - 10);
+                        float pitch = t < 4 ? (54f - t * 6f + (float)(rng.NextDouble() * 12 - 6)) : 18f;
+                        float roll = (float)(rng.NextDouble() * 22 - 11);
+                        Vector3 p = new Vector3(0f, tierY[t] + (float)(rng.NextDouble() * 0.20 - 0.10), 0f);
+                        AddFoliageCard(p, Quaternion.Euler(0, yaw, 0) * Quaternion.Euler(pitch, 0, roll), tierW[t], tierH[t], -0.26f);
+                    }
+                }
+                // Crossed dense vertical core & spire cards so tree never looks hollow!
+                for (int c = 0; c < 3; c++)
+                    AddFoliageCard(new Vector3(0, 0.95f, 0), Quaternion.Euler(0, c * 60f, 0), 2.85f, 4.75f, -0.04f);
             }
-            else if (kind == 2)
+            else if (kind == 1) // OAK / BROADLEAF (gür, geniş, dolgun meşe tacı!)
             {
-                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.14f, 0.24f, 1.15f, 5, new Vector3(0, 0.52f, 0)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C1", new Vector3( 0f,    1.58f,  0f),    new Vector3(1.16f, 0.62f, 1.10f), leafMat, 83, 0.28f));
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C2", new Vector3( 0.52f, 1.68f, -0.30f), new Vector3(0.76f, 0.48f, 0.72f), leafMat, 101, 0.28f));
-                leafObjs.Add(AddOrganicLump(tempRoot.transform, "C3", new Vector3(-0.46f, 1.48f,  0.34f), new Vector3(0.70f, 0.46f, 0.68f), leafMat, 119, 0.26f));
+                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.14f, 0.28f, 1.65f, 6, new Vector3(0, 0.72f, 0)).GetComponent<MeshFilter>());
+                for (int b = 0; b < 3; b++)
+                {
+                    var limb = AddCone(tempRoot, $"Limb{b}", barkMat, 0.06f, 0.13f, 1.25f, 5, new Vector3(0, 1.45f, 0));
+                    limb.transform.localRotation = Quaternion.Euler(36f, b * 120f + 15f, 0f);
+                    barkObjs.Add(limb.GetComponent<MeshFilter>());
+                }
+                // Dense crossed inner canopy + 28 lush overlapping outer leaf clusters!
+                for (int c = 0; c < 4; c++)
+                    AddFoliageCard(new Vector3(0, 1.15f, 0), Quaternion.Euler(8f, c * 45f, 0), 3.30f, 3.10f, -0.10f);
+                for (int i = 0; i < 28; i++)
+                {
+                    float u = (i + 0.5f) / 28f;
+                    float phi = Mathf.Acos(1f - 1.45f * u);
+                    float theta = i * 2.39996f;
+                    Vector3 dir = new Vector3(Mathf.Sin(phi) * Mathf.Cos(theta), Mathf.Cos(phi) * 0.75f, Mathf.Sin(phi) * Mathf.Sin(theta));
+                    float rad = 0.55f + (float)rng.NextDouble() * 0.95f;
+                    Vector3 center = new Vector3(0f, 2.35f, 0f) + dir * rad;
+                    float sz = 2.25f + (float)rng.NextDouble() * 0.80f;
+                    Quaternion q = Quaternion.LookRotation(dir + Vector3.up * 0.15f) * Quaternion.Euler(42f + (float)(rng.NextDouble() * 40 - 20), (float)(rng.NextDouble() * 360), (float)(rng.NextDouble() * 36 - 18));
+                    AddFoliageCard(center - q * new Vector3(0, sz * 0.45f, 0), q, sz, sz, -0.22f);
+                }
             }
-            else
+            else if (kind == 2) // MEDITERRANEAN OLIVE (gür gümüşi-yeşil Akdeniz zeytini!)
             {
-                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.07f, 0.11f, 0.75f, 5, new Vector3(0, 0.35f, 0)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "F1", leafMat, 0.38f, 0.20f, 1.55f, 7, new Vector3(0, 1.3f, 0)).GetComponent<MeshFilter>());
-                leafObjs.Add(AddCone(tempRoot, "F2", leafMat, 0.03f, 0.38f, 2.85f, 7, new Vector3(0, 3.45f, 0)).GetComponent<MeshFilter>());
+                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.13f, 0.25f, 1.10f, 6, new Vector3(0, 0.48f, 0)).GetComponent<MeshFilter>());
+                for (int c = 0; c < 3; c++)
+                    AddFoliageCard(new Vector3(0, 0.75f, 0), Quaternion.Euler(10f, c * 60f, 0), 2.85f, 2.30f, -0.08f);
+                for (int i = 0; i < 22; i++)
+                {
+                    float u = (i + 0.5f) / 22f;
+                    float phi = Mathf.Acos(1f - 1.32f * u);
+                    float theta = i * 2.39996f;
+                    Vector3 dir = new Vector3(Mathf.Sin(phi) * Mathf.Cos(theta) * 1.18f, Mathf.Cos(phi) * 0.55f, Mathf.Sin(phi) * Mathf.Sin(theta) * 1.18f);
+                    float rad = 0.48f + (float)rng.NextDouble() * 0.78f;
+                    Vector3 center = new Vector3(0f, 1.55f, 0f) + dir * rad;
+                    float sz = 1.95f + (float)rng.NextDouble() * 0.65f;
+                    Quaternion q = Quaternion.LookRotation(dir + Vector3.up * 0.2f) * Quaternion.Euler(40f + (float)(rng.NextDouble() * 36 - 18), (float)(rng.NextDouble() * 360), 0f);
+                    AddFoliageCard(center - q * new Vector3(0, sz * 0.45f, 0), q, sz, sz, -0.18f);
+                }
+            }
+            else // CYPRESS (gür Akdeniz & Osmanlı servisi!)
+            {
+                barkObjs.Add(AddCone(tempRoot, "Trunk", barkMat, 0.06f, 0.12f, 1.8f, 5, new Vector3(0, 0.8f, 0)).GetComponent<MeshFilter>());
+                for (int i = 0; i < 6; i++)
+                {
+                    float yaw = i * 30f;
+                    AddFoliageCard(new Vector3(0, 0.45f, 0), Quaternion.Euler(3f, yaw, 0f),  1.75f, 4.45f, -0.05f);
+                    AddFoliageCard(new Vector3(0, 1.45f, 0), Quaternion.Euler(4f, yaw + 15f, 0f), 1.35f, 3.55f, -0.04f);
+                }
             }
 
             Mesh barkMesh = CombineGroup(barkObjs);
-            Mesh leafMesh = CombineGroup(leafObjs);
+            Mesh leafMesh = new Mesh();
+            leafMesh.SetVertices(cardVerts);
+            leafMesh.SetUVs(0, cardUvs);
+            leafMesh.SetTriangles(cardTris, 0);
+            leafMesh.RecalculateNormals();
+            leafMesh.RecalculateTangents();
+            leafMesh.RecalculateBounds();
+
             Mesh combined = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
-            if (combined == null) { combined = new Mesh { name = name + "_Mesh" }; AssetDatabase.CreateAsset(combined, meshPath); }
+            if (combined == null) { combined = new Mesh { name = name + "_CardMesh" }; AssetDatabase.CreateAsset(combined, meshPath); }
             combined.Clear();
             combined.CombineMeshes(new[]
             {
                 new CombineInstance { mesh = barkMesh, transform = Matrix4x4.identity },
                 new CombineInstance { mesh = leafMesh, transform = Matrix4x4.identity },
             }, false, false);
+            combined.RecalculateTangents();
             combined.RecalculateBounds();
             EditorUtility.SetDirty(combined);
             Object.DestroyImmediate(barkMesh); Object.DestroyImmediate(leafMesh); Object.DestroyImmediate(tempRoot);
@@ -529,18 +655,18 @@ namespace Fetih.EditorTools
         // ============================================================
         //  2) GENİŞ YAYILIMLI, ÇOK MAHALLELİ GERÇEKÇİ ŞEHİR MİMARİSİ!
         // ============================================================
-        public static void PopulateCityArchitecture(CityDefinition c, Transform slot, ArchMaterials m, Terrain terrain)
+        public static void PopulateCityArchitecture(CityDefinition c, Transform slot, ArchMaterials m, Terrain terrain, System.Func<Vector3, bool> isDryLandSafe = null)
         {
             Material bannerMat = m.factionBanners.TryGetValue(c.factionId, out var bm) ? bm : m.factionBanners["osmanli"];
             var rng = new System.Random(c.id.GetHashCode() ^ 1453);
 
-            // Büyük, heybetli, gerçekçi Bannerlord şehir ölçeği! (Eski 0.66x oyuncak halkalara son!)
+            // Büyük, heybetli, gerçekçi Bannerlord şehir ölçeği!
             bool isMajor = c.tier == CityTier.GreatCity || c.tier == CityTier.Capital;
-            float cityScale = c.id == "konstantiniyye" ? 1.02f : (isMajor ? 1.02f : 0.88f);
+            float cityScale = c.id == "konstantiniyye" ? 0.96f : (isMajor ? 0.98f : 0.86f);
             slot.localScale = Vector3.one * cityScale;
 
-            // Arnavut kaldırımlı taş şehir zemini (sadece surların İÇİNE tam oturur — denize taşmaz!)
-            float plazaRx = c.id == "konstantiniyye" ? 16.4f : (isMajor ? 14.4f : 11.4f);
+            // Arnavut kaldırımlı taş şehir zemini (sadece surların İÇİNE tam oturur — denize/göle taşmaz!)
+            float plazaRx = c.id == "konstantiniyye" ? 16.0f : (isMajor ? 14.2f : 11.2f);
             float plazaRz = plazaRx * (0.78f + (float)rng.NextDouble() * 0.12f);
             BuildCobblePlaza(slot, plazaRx * 0.94f, plazaRz * 0.94f, m.cobblePlaza, c.id.GetHashCode());
 
@@ -561,10 +687,10 @@ namespace Fetih.EditorTools
             else if (c.archStyle == "ottoman") BuildOttomanMetropolis(slot, m, bannerMat, isMajor, rng, plazaRx, plazaRz);
             else                               BuildFortressMetropolis(slot, m, bannerMat, c.archStyle == "byzantine", isMajor, rng, plazaRx, plazaRz);
 
-            // HER ŞEHRİN ETRAFINDA SADECE KURU KARADA DIŞ MAHALLELER (VAROŞLAR) & PAZAR ÇADIRLARI!
-            ScatterOuterSuburbs(slot, plazaRx + 2.4f, plazaRx + (isMajor ? 15.0f : 11.0f), isMajor ? 56 : 36, m, rng, terrain);
+            // HER ŞEHRİN ETRAFINDA DENİZ + GÖL + EĞİM KONTROLLÜ ORGANİK DIŞ MAHALLELER (VAROŞLAR)!
+            ScatterOuterSuburbs(slot, plazaRx + 2.5f, plazaRx + (isMajor ? 14.5f : 10.5f), isMajor ? 52 : 32, m, rng, terrain, isDryLandSafe);
 
-            if (c.isPort) AddHarborDistrict(slot, plazaRz + 0.5f, m);
+            if (c.isPort) AddHarborDistrict(slot, plazaRz + 0.5f, m, terrain);
         }
 
         private static void BuildCobblePlaza(Transform parent, float rx, float rz, Material cobbleMat, int seed)
@@ -670,27 +796,70 @@ namespace Fetih.EditorTools
                 AddPart(PrimitiveType.Sphere, "BazaarDome", bz, new Vector3(ix * 1.65f, 2.25f, iz * 0.9f), new Vector3(1.55f, 1.05f, 1.55f), m.leadDome);
         }
 
-        private static void AddHarborDistrict(Transform p, float distZ, ArchMaterials m)
+        private static void AddHarborDistrict(Transform p, float distZ, ArchMaterials m, Terrain terrain)
         {
+            // En yakın deniz yönünü bul ve rıhtımı tam su kıyısına oturt!
+            Vector3 bestDir = Vector3.back;
+            if (terrain != null)
+            {
+                float lowest = float.MaxValue;
+                for (int a = 0; a < 12; a++)
+                {
+                    float rad = a * (Mathf.PI * 2f / 12f);
+                    Vector3 d = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                    Vector3 probe = p.TransformPoint(d * (distZ + 7.5f));
+                    float h = terrain.SampleHeight(probe);
+                    if (h < lowest) { lowest = h; bestDir = d; }
+                }
+                if (lowest > CampaignData.SeaLevelY + 0.8f) return; // Kıyı uzak ise boşluğa iskele koyma
+            }
+
             var harbor = new GameObject("HarborDistrict").transform;
             harbor.SetParent(p, false);
-            harbor.localPosition = new Vector3(0f, -0.25f, -distZ);
-            // İki uzun ahşap iskele + taş rıhtım + depo binası
-            AddPart(PrimitiveType.Cube, "StoneQuay", harbor, new Vector3(0f, 0.25f, 0.8f), new Vector3(11.5f, 1.6f, 2.6f), m.stoneDark);
-            for (int s = -1; s <= 1; s += 2)
+            harbor.localPosition = bestDir * distZ;
+            harbor.localRotation = Quaternion.LookRotation(-bestDir, Vector3.up);
+            if (terrain != null)
             {
-                AddPart(PrimitiveType.Cube, "PierDeck", harbor, new Vector3(s * 3.4f, 0.45f, -3.2f), new Vector3(2.0f, 0.22f, 6.2f), m.wood);
-                for (int i = 0; i < 4; i++)
+                float invS = 1f / Mathf.Max(0.01f, p.lossyScale.x);
+                harbor.localPosition = new Vector3(harbor.localPosition.x, (CampaignData.SeaLevelY - p.position.y) * invS, harbor.localPosition.z);
+            }
+
+            AddPart(PrimitiveType.Cube, "StoneQuay", harbor, new Vector3(0f, 0.25f, 1.2f), new Vector3(11.0f, 1.6f, 2.4f), m.stoneDark);
+            GameObject pierFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/PolyHaven/modular_wooden_pier/modular_wooden_pier.fbx");
+            if (pierFbx != null)
+            {
+                var pPlanks = MakeMat("PolyHaven_PierPlanks", Color.white, 0.08f, 0f,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/modular_wooden_pier/textures/modular_wooden_pier_planks_diff_1k.png"), null, null,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/modular_wooden_pier/textures/modular_wooden_pier_planks_nor_gl_1k.png"), 1.0f);
+                var pPoles = MakeMat("PolyHaven_PierPoles", Color.white, 0.08f, 0f,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/modular_wooden_pier/textures/modular_wooden_pier_poles_diff_1k.png"), null, null,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/modular_wooden_pier/textures/modular_wooden_pier_poles_nor_gl_1k.png"), 1.0f);
+                for (int s = -1; s <= 1; s += 2)
                 {
-                    AddPart(PrimitiveType.Cylinder, "PostL", harbor, new Vector3(s * 3.4f - 0.8f, -0.35f, -0.8f - i * 1.5f), new Vector3(0.18f, 0.9f, 0.18f), m.wood);
-                    AddPart(PrimitiveType.Cylinder, "PostR", harbor, new Vector3(s * 3.4f + 0.8f, -0.35f, -0.8f - i * 1.5f), new Vector3(0.18f, 0.9f, 0.18f), m.wood);
+                    var inst = (GameObject)PrefabUtility.InstantiatePrefab(pierFbx);
+                    inst.name = "WoodenPier3D";
+                    inst.transform.SetParent(harbor, false);
+                    inst.transform.localPosition = new Vector3(s * 2.6f, -0.25f, -2.0f);
+                    inst.transform.localScale = Vector3.one * 0.36f;
+                    foreach (var r in inst.GetComponentsInChildren<Renderer>())
+                    {
+                        var mats = r.sharedMaterials;
+                        for (int k = 0; k < mats.Length; k++)
+                            mats[k] = (r.name.ToLowerInvariant().Contains("pole") || k == 1) ? pPoles : pPlanks;
+                        r.sharedMaterials = mats;
+                    }
                 }
             }
-            AddPart(PrimitiveType.Cube, "Warehouse", harbor, new Vector3(-4.2f, 1.25f, 1.8f), new Vector3(3.6f, 1.9f, 2.2f), m.ashlar);
-            AddPart(PrimitiveType.Cube, "WarehouseRoof", harbor, new Vector3(-4.2f, 2.35f, 1.8f), new Vector3(3.9f, 0.45f, 2.5f), m.roofTile);
+            else
+            {
+                for (int s = -1; s <= 1; s += 2)
+                    AddPart(PrimitiveType.Cube, "PierDeck", harbor, new Vector3(s * 3.2f, 0.45f, -3.0f), new Vector3(1.9f, 0.22f, 5.6f), m.wood);
+            }
+            AddPart(PrimitiveType.Cube, "Warehouse", harbor, new Vector3(-3.8f, 1.25f, 2.2f), new Vector3(3.4f, 1.8f, 2.1f), m.ashlar);
+            AddPart(PrimitiveType.Cube, "WarehouseRoof", harbor, new Vector3(-3.8f, 2.25f, 2.2f), new Vector3(3.7f, 0.42f, 2.4f), m.roofTileDark);
         }
 
-        // ---- Sur İçi Yoğun Mahalleler + Sur Dışı Varoşlar (60-130 Bina!) ----
+        // ---- Sur İçi Yoğun Mahalleler + Sur Dışı Varoşlar (3-ton eskitilmiş çatı + sokak hizalı!) ----
         private static void ScatterUrbanDistrict(Transform p, int count, float rx, float rz, ArchMaterials m, System.Random rng, Vector3[] avoid, float avoidR, bool easternStyle = false)
         {
             Mesh houseMesh = GetOrCreateCumbaHouseMesh();
@@ -698,61 +867,69 @@ namespace Fetih.EditorTools
             for (int i = 0; i < count; i++)
             {
                 float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                // Ana caddeleri (X ve Z ekseni kapı yolları) hafifçe boş bırak!
                 float r = 0.20f + Mathf.Sqrt((float)rng.NextDouble()) * 0.72f;
                 Vector3 pos = new Vector3(Mathf.Cos(a) * rx * r, 0f, Mathf.Sin(a) * rz * r);
-                if (Mathf.Abs(pos.z) < 1.35f && Mathf.Abs(pos.x) > 4.0f) continue; // Doğu-Batı ana cadde boşluğu!
+                if (Mathf.Abs(pos.z) < 1.35f && Mathf.Abs(pos.x) > 4.0f) continue;
                 bool bad = false;
                 foreach (var av in avoid) if (Vector3.Distance(pos, av) < avoidR) { bad = true; break; }
                 if (bad) continue;
 
-                SpawnCumbaHouse(p, houseMesh, pos, (float)(rng.NextDouble() * 360.0), 1.10f, 1.95f, rng, baseStone,
-                    (i % 3 == 0) ? m.plasterWarm : m.plaster, (i % 4 == 0) ? m.roofTileDark : m.roofTile);
+                // Doğal 3-ton eskitilmiş ortaçağ çatı çeşitliliği (asla tek tip parlak turuncu değil!)
+                Material roof = (i % 3 == 0) ? m.roofSlate : ((i % 2 == 0) ? m.roofTileDark : m.roofTile);
+                // Binaları mahalle sokak aksına yakın açılarla hizala (gerçekçi şehir dokusu!)
+                float streetYaw = ((i % 4) * 90f) + (float)(rng.NextDouble() * 18.0 - 9.0);
+                SpawnCumbaHouse(p, houseMesh, pos, streetYaw, 1.05f, 1.82f, rng, baseStone,
+                    (i % 3 == 0) ? m.plasterWarm : m.plaster, roof);
             }
         }
 
-        private static void ScatterOuterSuburbs(Transform p, float minR, float maxR, int count, ArchMaterials m, System.Random rng, Terrain terrain)
+        private static void ScatterOuterSuburbs(Transform p, float minR, float maxR, int count, ArchMaterials m, System.Random rng, Terrain terrain, System.Func<Vector3, bool> isDryLandSafe)
         {
             Mesh houseMesh = GetOrCreateCumbaHouseMesh();
             Vector3 rootPos = p.position;
             float invScale = 1f / Mathf.Max(0.01f, p.lossyScale.x);
 
-            // 4 doğal varoş kümesi — DENİZ / GÖL KONTROLLÜ ve ARAZİ YÜKSEKLİĞİNE TAM OTURUR!
-            float[] clusterAngles = { 0.15f, 1.55f, 3.20f, 4.75f };
+            // Kapı yolları boyunca 4 doğal varoş mahallesi — DENİZ, GÖL ve DİK YAMAÇ TAM KONTROLLÜ!
+            float[] clusterAngles = { 0.0f, 1.57f, 3.14f, 4.71f };
             int placed = 0, tries = 0;
-            while (placed < count && tries < count * 5)
+            while (placed < count && tries < count * 8)
             {
                 tries++;
                 float baseA = clusterAngles[tries % clusterAngles.Length];
-                float a = baseA + (float)(rng.NextDouble() - 0.5) * 1.25f;
-                float d = minR + (float)Mathf.Pow((float)rng.NextDouble(), 0.72f) * (maxR - minR);
-                Vector3 localXZ = new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d * 0.85f);
+                float a = baseA + (float)(rng.NextDouble() - 0.5) * 0.92f;
+                float d = minR + (float)Mathf.Pow((float)rng.NextDouble(), 0.78f) * (maxR - minR);
+                Vector3 localXZ = new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d * 0.86f);
                 Vector3 worldPos = p.TransformPoint(localXZ);
 
-                // Denize, boğaza veya çok dik yamaca ASLA varoş evi koyma!
+                // Denize, herhangi bir göle (Van, İznik, Ulubat...) veya dik yamaca ASLA ev koyma!
                 float localY = 0f;
+                if (isDryLandSafe != null && !isDryLandSafe(worldPos)) continue;
                 if (terrain != null)
                 {
                     float wy = terrain.SampleHeight(worldPos) + terrain.transform.position.y;
-                    if (wy < CampaignData.SeaLevelY + 0.65f) continue;
-                    // Çevresindeki 4 noktanın da kara olduğundan emin ol (kıyıya taşmasın!)
-                    if (terrain.SampleHeight(worldPos + new Vector3(2.2f, 0, 0)) < CampaignData.SeaLevelY + 0.3f ||
-                        terrain.SampleHeight(worldPos + new Vector3(-2.2f, 0, 0)) < CampaignData.SeaLevelY + 0.3f ||
-                        terrain.SampleHeight(worldPos + new Vector3(0, 0, 2.2f)) < CampaignData.SeaLevelY + 0.3f ||
-                        terrain.SampleHeight(worldPos + new Vector3(0, 0, -2.2f)) < CampaignData.SeaLevelY + 0.3f)
-                        continue;
+                    if (wy < CampaignData.SeaLevelY + 0.75f) continue;
+                    // Çevresindeki 4 noktanın da kuru kara ve yumuşak eğimli olduğundan emin ol!
+                    float hE = terrain.SampleHeight(worldPos + new Vector3(2.8f, 0, 0));
+                    float hW = terrain.SampleHeight(worldPos + new Vector3(-2.8f, 0, 0));
+                    float hN = terrain.SampleHeight(worldPos + new Vector3(0, 0, 2.8f));
+                    float hS = terrain.SampleHeight(worldPos + new Vector3(0, 0, -2.8f));
+                    if (hE < CampaignData.SeaLevelY + 0.45f || hW < CampaignData.SeaLevelY + 0.45f ||
+                        hN < CampaignData.SeaLevelY + 0.45f || hS < CampaignData.SeaLevelY + 0.45f) continue;
+                    if (Mathf.Abs(hE - hW) > 1.85f || Mathf.Abs(hN - hS) > 1.85f) continue;
                     localY = (wy - rootPos.y) * invScale;
                 }
 
                 Vector3 pos = new Vector3(localXZ.x, localY, localXZ.z);
-                if (placed % 8 == 0 && d < minR + 5.5f)
+                if (placed % 7 == 0 && d < minR + 5.0f)
                 {
-                    AddCone(p.gameObject, "MarketTent", (placed % 16 == 0) ? m.tentCrimson : m.tentCream, 0.08f, 1.35f, 1.45f, 4, pos + Vector3.up * 0.72f);
+                    AddCone(p.gameObject, "MarketTent", (placed % 14 == 0) ? m.tentCrimson : m.tentCream, 0.08f, 1.32f, 1.40f, 4, pos + Vector3.up * 0.70f);
                 }
                 else
                 {
-                    SpawnCumbaHouse(p, houseMesh, pos, a * Mathf.Rad2Deg + (float)(rng.NextDouble() * 40 - 20), 0.95f, 1.70f, rng,
-                        m.stoneDark, (placed % 2 == 0) ? m.plaster : m.plasterWarm, (placed % 3 == 0) ? m.roofTileDark : m.roofTile);
+                    Material roof = (placed % 3 == 0) ? m.roofSlate : ((placed % 2 == 0) ? m.roofTileDark : m.roofTile);
+                    float yaw = baseA * Mathf.Rad2Deg + (float)(rng.NextDouble() * 24.0 - 12.0);
+                    SpawnCumbaHouse(p, houseMesh, pos, yaw, 0.92f, 1.58f, rng,
+                        m.stoneDark, (placed % 2 == 0) ? m.plaster : m.plasterWarm, roof);
                 }
                 placed++;
             }
@@ -1081,6 +1258,52 @@ namespace Fetih.EditorTools
         public static GameObject CreateOttomanGalley(string name, ArchMaterials m, string factionId = "osmanli")
         {
             var go = new GameObject(name);
+            Material bMat = m.factionBanners.TryGetValue(factionId, out var bm) ? bm : m.factionBanners["osmanli"];
+
+            GameObject shipFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/PolyHaven/dutch_ship_medium/dutch_ship_medium.fbx");
+            if (shipFbx != null)
+            {
+                var hullMat = MakeMat("PolyHaven_ShipHull", Color.white, 0.12f, 0.05f,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/dutch_ship_medium/textures/dutch_ship_medium_hull_diff_1k.png"), null, null,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/dutch_ship_medium/textures/dutch_ship_medium_hull_nor_gl_1k.png"), 1.0f);
+                var sailMat = MakeMat("PolyHaven_ShipSail", new Color(0.92f, 0.88f, 0.80f), 0.06f, 0f,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/dutch_ship_medium/textures/dutch_ship_medium_sails_diff_1k.png"), null, null,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/dutch_ship_medium/textures/dutch_ship_medium_sails_nor_gl_1k.png"), 0.8f);
+                var rigMat = MakeMat("PolyHaven_ShipRig", new Color(0.58f, 0.50f, 0.38f), 0.06f, 0.1f,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/dutch_ship_medium/textures/dutch_ship_medium_rigging_diff_1k.png"), null, null,
+                    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Models/PolyHaven/dutch_ship_medium/textures/dutch_ship_medium_rigging_nor_gl_1k.png"), 0.8f);
+
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(shipFbx);
+                inst.name = "HistoricShip3D";
+                inst.transform.SetParent(go.transform, false);
+
+                // Normalize Poly Haven ship bounds to ~8.5m campaign-map sailing ship!
+                Bounds b = new Bounds(Vector3.zero, Vector3.zero);
+                bool hasB = false;
+                foreach (var r in inst.GetComponentsInChildren<Renderer>())
+                {
+                    if (!hasB) { b = r.bounds; hasB = true; } else b.Encapsulate(r.bounds);
+                    string rn = r.name.ToLowerInvariant();
+                    var mats = r.sharedMaterials;
+                    for (int k = 0; k < mats.Length; k++)
+                    {
+                        string mn = mats[k] != null ? mats[k].name.ToLowerInvariant() : rn;
+                        if (mn.Contains("sail") || rn.Contains("sail")) mats[k] = sailMat;
+                        else if (mn.Contains("rig") || mn.Contains("rope") || rn.Contains("rig")) mats[k] = rigMat;
+                        else mats[k] = hullMat;
+                    }
+                    r.sharedMaterials = mats;
+                }
+                float maxHoriz = Mathf.Max(0.1f, Mathf.Max(b.size.x, b.size.z));
+                float sc = 8.2f / maxHoriz;
+                inst.transform.localScale = Vector3.one * sc;
+                inst.transform.localPosition = new Vector3(-b.center.x * sc, -b.min.y * sc - 0.55f, -b.center.z * sc);
+
+                float mastTopY = (b.size.y * sc) - 0.45f;
+                AddWavingBanner(go.transform, new Vector3(0f, Mathf.Clamp(mastTopY, 4.5f, 8.5f), 0f), 1.5f, 0.52f, bMat, m.gold);
+                return go;
+            }
+
             go.transform.localScale = Vector3.one * 0.85f;
             AddPart(PrimitiveType.Cube, "Hull", go.transform, new Vector3(0, 0.50f, 0), new Vector3(1.7f, 0.85f, 6.2f), m.wood);
             var prow = AddCone(go, "Prow", m.wood, 0.05f, 0.90f, 2.3f, 4, new Vector3(0, 0.60f, 4.0f));
@@ -1088,7 +1311,6 @@ namespace Fetih.EditorTools
             AddPart(PrimitiveType.Cylinder, "Mast", go.transform, new Vector3(0, 3.1f, 0.2f), new Vector3(0.15f, 2.9f, 0.15f), m.wood);
             var sail = AddPart(PrimitiveType.Cube, "Sail", go.transform, new Vector3(0, 3.5f, 0.5f), new Vector3(3.2f, 2.5f, 0.08f), m.sail);
             sail.transform.localRotation = Quaternion.Euler(8f, 18f, 6f);
-            Material bMat = m.factionBanners.TryGetValue(factionId, out var bm) ? bm : m.factionBanners["osmanli"];
             AddWavingBanner(go.transform, new Vector3(0, 5.9f, 0.2f), 1.3f, 0.44f, bMat, m.gold);
             return go;
         }

@@ -115,13 +115,15 @@ Shader "Fetih/RealisticWater"
                 float caustic = pow(saturate(nt.x * nt.y * 2.2 + 0.52), 3.0) * (1.0 - smoothstep(0.02, 0.26, depth));
                 waterCol += half3(0.08, 0.20, 0.19) * caustic;
 
-                // Fresnel sky reflection
-                float fresnel = 0.03 + 0.97 * pow(1.0 - saturate(dot(N, V)), 4.6);
+                // Fresnel real HDRI skybox reflection + Mediterranean horizon blend
+                float fresnel = 0.04 + 0.96 * pow(1.0 - saturate(dot(N, V)), 4.4);
                 float3 R = reflect(-V, N);
-                half3 skyRefl = lerp(_SkyHorizon.rgb, _SkyTop.rgb, saturate(R.y * 1.45));
+                half3 envRefl = GlossyEnvironmentReflection(R, 0.08, 1.0);
+                half3 gradRefl = lerp(_SkyHorizon.rgb, _SkyTop.rgb, saturate(R.y * 1.45));
+                half3 skyRefl = lerp(gradRefl, envRefl, 0.72);
 
-                float ndl = saturate(dot(N, L)) * 0.22 + 0.78;
-                half3 col = lerp(waterCol * ndl, skyRefl, fresnel * 0.62);
+                float ndl = saturate(dot(N, L)) * 0.25 + 0.75;
+                half3 col = lerp(waterCol * ndl, skyRefl, fresnel * 0.68);
 
                 // Crisp Mediterranean sun sparkle
                 float3 H = normalize(L + V);

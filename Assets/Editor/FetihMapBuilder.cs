@@ -131,10 +131,11 @@ namespace Fetih.EditorTools
 
                 ShowProgress("36 tarihî şehir, 32 köy/kervansaray, hisarlar, köprüler, donanma ve devriye orduları kuruluyor...", 0.80f);
                 CreateCitiesAndLandmarks(terrain, archMats);
-                Transform shipsRoot  = CreateNavalFleets(archMats);
+                Transform shipsRoot  = CreateNavalFleets(terrain, archMats);
                 Transform cloudsRoot = CreateAtmosphericClouds();
                 Transform birdsRoot  = CreateSeagulls(archMats);
                 CreateFactionPatrols(terrain, archMats);
+                RunMapQualityAudit(terrain, shipsRoot);
 
                 ShowProgress("Atlı Sultan II. Murad birliği ve portreli Minimap HUD bağlanıyor...", 0.93f);
                 PlayerPartyController player = CreatePlayerParty(terrain, archMats);
@@ -200,14 +201,15 @@ namespace Fetih.EditorTools
             const string rendPath = dir + "/FetihURPRenderer.asset";
             Directory.CreateDirectory(dir);
 
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendPath);
             var rp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(rpPath);
             if (rp == null)
             {
-                var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendPath);
                 if (renderer == null) { renderer = ScriptableObject.CreateInstance<UniversalRendererData>(); AssetDatabase.CreateAsset(renderer, rendPath); }
                 rp = UniversalRenderPipelineAsset.Create(renderer);
                 AssetDatabase.CreateAsset(rp, rpPath);
             }
+            if (renderer != null) EnsureSSAOFeature(renderer);
             rp.supportsHDR = true;
             rp.msaaSampleCount = 4;
             rp.shadowDistance = 760f;
@@ -225,6 +227,52 @@ namespace Fetih.EditorTools
             }
             QualitySettings.SetQualityLevel(prevQ, true);
             AssetDatabase.SaveAssets();
+        }
+
+        private static void EnsureSSAOFeature(UniversalRendererData renderer)
+        {
+            var ssaoType = System.Type.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion, Unity.RenderPipelines.Universal.Runtime");
+            if (ssaoType == null) return;
+
+            ScriptableRendererFeature existing = null;
+            foreach (var f in renderer.rendererFeatures)
+                if (f != null && f.GetType() == ssaoType) { existing = f; break; }
+
+            if (existing == null)
+            {
+                existing = (ScriptableRendererFeature)ScriptableObject.CreateInstance(ssaoType);
+                existing.name = "FetihSSAO";
+                AssetDatabase.AddObjectToAsset(existing, renderer);
+                var so = new SerializedObject(renderer);
+                var listProp = so.FindProperty("m_RendererFeatures");
+                var mapProp  = so.FindProperty("m_RendererFeatureMap");
+                int idx = listProp.arraySize;
+                listProp.InsertArrayElementAtIndex(idx);
+                listProp.GetArrayElementAtIndex(idx).objectReferenceValue = existing;
+                if (mapProp != null)
+                {
+                    mapProp.InsertArrayElementAtIndex(idx);
+                    if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(existing, out _, out long localId))
+                        mapProp.GetArrayElementAtIndex(idx).longValue = localId;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // Configure crisp grounded contact shadows for castle walls, houses, cliffs & trees!
+            var fso = new SerializedObject(existing);
+            var settings = fso.FindProperty("m_Settings");
+            if (settings != null)
+            {
+                var intensity = settings.FindPropertyRelative("Intensity"); if (intensity != null) intensity.floatValue = 1.15f;
+                var radius    = settings.FindPropertyRelative("Radius");    if (radius != null)    radius.floatValue    = 0.85f;
+                var direct    = settings.FindPropertyRelative("DirectLightingStrength"); if (direct != null) direct.floatValue = 0.28f;
+                var downsample= settings.FindPropertyRelative("Downsample"); if (downsample != null) downsample.boolValue = false;
+                var afterOpq  = settings.FindPropertyRelative("AfterOpaque"); if (afterOpq != null) afterOpq.boolValue = false;
+            }
+            fso.ApplyModifiedPropertiesWithoutUndo();
+            existing.SetActive(true);
+            EditorUtility.SetDirty(existing);
+            EditorUtility.SetDirty(renderer);
         }
 
         private static void ConfigureAllTextures()
@@ -254,6 +302,78 @@ namespace Fetih.EditorTools
 
             foreach (var f in Directory.GetFiles("Assets/Textures/Arch", "banner_*.png"))
                 SetTex(f.Replace('\\', '/'), TextureImporterType.Default, true, TextureWrapMode.Clamp, 256, false, false);
+
+            // Real CC0 2K PureSky HDRI skybox texture
+            const string skyHdri = "Assets/Textures/Sky/mediterranean_sky_2k.hdr";
+            if (AssetImporter.GetAtPath(skyHdri) is TextureImporter skyTi)
+            {
+                skyTi.textureType = TextureImporterType.Default;
+                skyTi.textureShape = TextureImporterShape.Texture2D;
+                skyTi.sRGBTexture = false;
+                skyTi.wrapMode = TextureWrapMode.Clamp;
+                skyTi.maxTextureSize = 2048;
+                skyTi.mipmapEnabled = false;
+                skyTi.textureCompression = TextureImporterCompression.Uncompressed;
+                skyTi.SaveAndReimport();
+            }
+
+            // Real photographed RGBA foliage branch cards (preserve alpha coverage across mipmaps so trees NEVER vanish!)
+            if (Directory.Exists("Assets/Textures/Foliage"))
+            {
+                foreach (var f in Directory.GetFiles("Assets/Textures/Foliage", "*.png"))
+                {
+                    string p = f.Replace('\\', '/');
+                    if (AssetImporter.GetAtPath(p) is not TextureImporter fti) continue;
+                    if (p.EndsWith("_normal.png"))
+                    {
+                        fti.textureType = TextureImporterType.NormalMap;
+                        fti.sRGBTexture = false;
+                        fti.maxTextureSize = 512;
+                    }
+                    else
+                    {
+                        fti.textureType = TextureImporterType.Default;
+                        fti.sRGBTexture = true;
+                        fti.alphaIsTransparency = true;
+                        fti.mipMapsPreserveCoverage = true;
+                        fti.alphaTestReferenceValue = 0.34f;
+                        fti.wrapMode = TextureWrapMode.Clamp;
+                        fti.maxTextureSize = 512;
+                    }
+                    fti.anisoLevel = 8;
+                    fti.SaveAndReimport();
+                }
+            }
+
+            // Real Poly Haven 3D model textures (cliffs, rocks, ship, pier)
+            if (Directory.Exists("Assets/Models/PolyHaven"))
+            {
+                foreach (var f in Directory.GetFiles("Assets/Models/PolyHaven", "*.*", SearchOption.AllDirectories))
+                {
+                    string ext = Path.GetExtension(f).ToLowerInvariant();
+                    if (ext != ".jpg" && ext != ".png" && ext != ".exr") continue;
+                    string p = f.Replace('\\', '/');
+                    if (AssetImporter.GetAtPath(p) is not TextureImporter mti) continue;
+                    if (p.Contains("nor_gl"))
+                    {
+                        mti.textureType = TextureImporterType.NormalMap;
+                        mti.sRGBTexture = false;
+                    }
+                    else if (p.Contains("diff"))
+                    {
+                        mti.textureType = TextureImporterType.Default;
+                        mti.sRGBTexture = true;
+                    }
+                    else
+                    {
+                        mti.textureType = TextureImporterType.Default;
+                        mti.sRGBTexture = false;
+                    }
+                    mti.maxTextureSize = 1024;
+                    mti.anisoLevel = 8;
+                    mti.SaveAndReimport();
+                }
+            }
         }
 
         private static void SetTex(string path, TextureImporterType type, bool srgb, TextureWrapMode wrap, int maxSize, bool readable, bool uncompressed)
@@ -359,6 +479,7 @@ namespace Fetih.EditorTools
                         float hCur = heights[z, x];
                         if (hCur < seaNorm - 0.008f) continue; // Deniz ve koy kıyılarını asla doldurma!
                         float wx = ((float)x / (res - 1)) * CampaignData.TerrainWidth;
+                        if (IsPointInAnyLake(new Vector3(wx, 0f, wz), 2.0f)) continue; // Göl havzalarını asla doldurma!
                         float d = Mathf.Sqrt((wx - wp.x) * (wx - wp.x) + dz * dz);
                         if (d >= totalM) continue;
                         float blend = d <= flatM ? 1f : Mathf.SmoothStep(1f, 0f, (d - flatM) / rampM);
@@ -454,7 +575,8 @@ namespace Fetih.EditorTools
                     float nx = Mathf.Clamp01((cp.x + Mathf.Cos(a) * d) / CampaignData.TerrainWidth);
                     float nz = Mathf.Clamp01((cp.z + Mathf.Sin(a) * d) / CampaignData.TerrainLength);
                     float worldY = td.GetInterpolatedHeight(nx, nz);
-                    if (worldY < CampaignData.SeaLevelY + 1.0f || td.GetSteepness(nx, nz) > 26f) continue;
+                    if (worldY < CampaignData.SeaLevelY + 1.0f || td.GetSteepness(nx, nz) > 24f) continue;
+                    if (IsPointInAnyLake(new Vector3(nx * CampaignData.TerrainWidth, 0f, nz * CampaignData.TerrainLength), 3.5f)) continue;
                     float sc = 0.45f + (float)rng.NextDouble() * 0.30f;
                     list.Add(new TreeInstance
                     {
@@ -469,25 +591,34 @@ namespace Fetih.EditorTools
                 }
             }
 
-            // 900 adet gömülü dağ kaya çıkıntısı (Toroslar, Kaçkarlar, Doğu Anadolu)
+            // 1.400 adet SOLID 360° PHOTOSCANNED 3D dağ kayası (boulder_01 — sıfır yassı levha izi!)
             if (prefabs.Length > 4)
             {
                 int rocks = 0, rtries = 0;
-                while (rocks < 900 && rtries < 36000)
+                while (rocks < 1400 && rtries < 60000)
                 {
                     rtries++;
                     float nx = (float)rng.NextDouble();
                     float nz = (float)rng.NextDouble();
                     float worldY = td.GetInterpolatedHeight(nx, nz);
                     float steep = td.GetSteepness(nx, nz);
-                    if (worldY < CampaignData.SeaLevelY + 18f || steep < 14f || steep > 28f) continue;
-                    float sc = 0.34f + (float)rng.NextDouble() * 0.34f;
+                    if (worldY < CampaignData.SeaLevelY + 9.5f || steep < 14f || steep > 34f) continue;
+                    Vector3 rwp = new Vector3(nx * CampaignData.TerrainWidth, 0f, nz * CampaignData.TerrainLength);
+                    if (IsPointInAnyLake(rwp, 4.0f)) continue;
+                    bool nearC = false;
+                    foreach (var c in CampaignData.Cities)
+                    {
+                        Vector3 cp = CampaignData.LatLonToWorld(c.lat, c.lon);
+                        if ((rwp.x - cp.x) * (rwp.x - cp.x) + (rwp.z - cp.z) * (rwp.z - cp.z) < 28f * 28f) { nearC = true; break; }
+                    }
+                    if (nearC) continue;
+                    float sc = 0.55f + (float)rng.NextDouble() * 0.70f;
                     list.Add(new TreeInstance
                     {
-                        position = new Vector3(nx, (worldY - 0.65f) / CampaignData.TerrainHeight, nz),
+                        position = new Vector3(nx, (worldY - 0.55f) / CampaignData.TerrainHeight, nz),
                         prototypeIndex = 4,
                         widthScale = sc,
-                        heightScale = sc * (0.8f + (float)rng.NextDouble() * 0.4f),
+                        heightScale = sc * (0.65f + (float)rng.NextDouble() * 0.35f),
                         rotation = (float)(rng.NextDouble() * Mathf.PI * 2.0),
                         color = new Color32(226, 222, 214, 255),
                         lightmapColor = Color.white,
@@ -511,32 +642,58 @@ namespace Fetih.EditorTools
             sun.shadowStrength = 0.78f;
             sunGo.transform.rotation = Quaternion.Euler(30f, -46f, 0f);
 
-            Shader skyShader = Shader.Find("Skybox/Procedural");
-            if (skyShader != null)
+            // Gerçek 2K CC0 PureSky Akdeniz HDRI Gökyüzü + IBL Ortam Aydınlatması!
+            Texture2D hdriTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Sky/mediterranean_sky_2k.hdr");
+            Shader panoShader = Shader.Find("Skybox/Panoramic");
+            const string dir = "Assets/MapData/Materials";
+            Directory.CreateDirectory(dir);
+            string skyPath = $"{dir}/FetihSky.mat";
+            Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
+            if (hdriTex != null && panoShader != null)
             {
-                const string dir = "Assets/MapData/Materials";
-                Directory.CreateDirectory(dir);
-                string skyPath = $"{dir}/FetihSky.mat";
-                Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
-                if (skyMat == null) { skyMat = new Material(skyShader); AssetDatabase.CreateAsset(skyMat, skyPath); }
-                skyMat.SetFloat("_SunSize", 0.025f);
-                skyMat.SetFloat("_AtmosphereThickness", 0.72f);
-                skyMat.SetColor("_SkyTint", new Color(0.28f, 0.52f, 0.84f));
-                skyMat.SetColor("_GroundColor", new Color(0.24f, 0.34f, 0.44f));
-                skyMat.SetFloat("_Exposure", 1.04f);
+                if (skyMat == null) { skyMat = new Material(panoShader); AssetDatabase.CreateAsset(skyMat, skyPath); }
+                else skyMat.shader = panoShader;
+                skyMat.SetTexture("_MainTex", hdriTex);
+                skyMat.SetFloat("_Exposure", 0.34f);
+                skyMat.SetFloat("_Rotation", 140f);
+                skyMat.SetColor("_Tint", new Color(0.46f, 0.56f, 0.70f, 1f));
+                skyMat.SetInt("_Mapping", 1); // Latitude-Longitude
+                skyMat.SetInt("_ImageType", 0); // 360 Degrees
                 EditorUtility.SetDirty(skyMat);
                 RenderSettings.skybox = skyMat;
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = new Color(0.46f, 0.58f, 0.72f);
+                RenderSettings.ambientEquatorColor = new Color(0.52f, 0.48f, 0.40f);
+                RenderSettings.ambientGroundColor = new Color(0.24f, 0.21f, 0.16f);
+                RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
+                RenderSettings.reflectionIntensity = 0.95f;
+                DynamicGI.UpdateEnvironment();
+            }
+            else
+            {
+                Shader skyShader = Shader.Find("Skybox/Procedural");
+                if (skyShader != null)
+                {
+                    if (skyMat == null) { skyMat = new Material(skyShader); AssetDatabase.CreateAsset(skyMat, skyPath); }
+                    skyMat.SetFloat("_SunSize", 0.025f);
+                    skyMat.SetFloat("_AtmosphereThickness", 0.72f);
+                    skyMat.SetColor("_SkyTint", new Color(0.28f, 0.52f, 0.84f));
+                    skyMat.SetColor("_GroundColor", new Color(0.24f, 0.34f, 0.44f));
+                    skyMat.SetFloat("_Exposure", 1.04f);
+                    EditorUtility.SetDirty(skyMat);
+                    RenderSettings.skybox = skyMat;
+                }
+                RenderSettings.ambientMode = AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = new Color(0.46f, 0.58f, 0.72f);
+                RenderSettings.ambientEquatorColor = new Color(0.50f, 0.46f, 0.39f);
+                RenderSettings.ambientGroundColor = new Color(0.22f, 0.19f, 0.15f);
             }
 
             RenderSettings.sun = sun;
-            RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.46f, 0.58f, 0.72f);
-            RenderSettings.ambientEquatorColor = new Color(0.50f, 0.46f, 0.39f);
-            RenderSettings.ambientGroundColor = new Color(0.22f, 0.19f, 0.15f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.70f, 0.78f, 0.84f);
-            RenderSettings.fogDensity = 0.00022f;
+            RenderSettings.fogColor = new Color(0.68f, 0.77f, 0.85f);
+            RenderSettings.fogDensity = 0.00024f;
 
             const string profPath = "Assets/Settings/FetihPostVolume.asset";
             Directory.CreateDirectory("Assets/Settings");
@@ -711,21 +868,22 @@ namespace Fetih.EditorTools
 
                 const int segs = 32;
                 var lVerts = new Vector3[segs + 1]; var lUvs = new Vector2[segs + 1]; var lTris = new int[segs * 3];
-                float basinY = terrain.SampleHeight(c);
+                // Oyulmuş göl çanağının GERÇEK taban kotunu bul (ASLA çevre tepelerin maksimumunu alma — Van & İznik taşması biter!)
+                float floorY = terrain.SampleHeight(c);
                 for (int s = 0; s < segs; s++)
                 {
                     float a = (float)s / segs * Mathf.PI * 2f;
-                    float wob = 1f + Mathf.Sin(a * 3f + i * 1.7f) * 0.16f + Mathf.Cos(a * 5f - i * 2.1f) * 0.08f;
+                    float wob = 1f + Mathf.Sin(a * 3f + i * 1.7f) * 0.14f + Mathf.Cos(a * 5f - i * 2.1f) * 0.07f;
                     float lx = Mathf.Cos(a) * rx * wob, lz = Mathf.Sin(a) * rz * wob;
-                    float sy = terrain.SampleHeight(new Vector3(c.x + lx * 0.65f, 0f, c.z + lz * 0.65f));
-                    basinY = Mathf.Max(basinY, sy);
+                    float sy = terrain.SampleHeight(new Vector3(c.x + lx * 0.38f, 0f, c.z + lz * 0.38f));
+                    floorY = Mathf.Min(floorY, sy);
                 }
                 lVerts[0] = Vector3.zero; lUvs[0] = new Vector2(0.5f, 0.5f);
                 for (int s = 0; s < segs; s++)
                 {
                     float a = (float)s / segs * Mathf.PI * 2f;
-                    float wob = 1f + Mathf.Sin(a * 3f + i * 1.7f) * 0.16f + Mathf.Cos(a * 5f - i * 2.1f) * 0.08f;
-                    lVerts[s + 1] = new Vector3(Mathf.Cos(a) * rx * wob, 0f, Mathf.Sin(a) * rz * wob);
+                    float wob = 1f + Mathf.Sin(a * 3f + i * 1.7f) * 0.14f + Mathf.Cos(a * 5f - i * 2.1f) * 0.07f;
+                    lVerts[s + 1] = new Vector3(Mathf.Cos(a) * rx * wob * 0.96f, 0f, Mathf.Sin(a) * rz * wob * 0.96f);
                     lUvs[s + 1] = new Vector2(0.5f + Mathf.Cos(a) * 0.5f, 0.5f + Mathf.Sin(a) * 0.5f);
                     lTris[s * 3] = 0; lTris[s * 3 + 1] = ((s + 1) % segs) + 1; lTris[s * 3 + 2] = s + 1;
                 }
@@ -734,12 +892,48 @@ namespace Fetih.EditorTools
 
                 var lGo = new GameObject($"Lake_{lk.name}");
                 lGo.transform.SetParent(lakesRoot.transform, false);
-                lGo.transform.position = new Vector3(c.x, basinY + 0.35f, c.z);
+                // Oyulmuş çanağın tam içine (+0.50m) oturur — kıyı şeridi kuru kalır, şehirler asla su altında kalmaz!
+                lGo.transform.position = new Vector3(c.x, floorY + 0.50f, c.z);
                 lGo.AddComponent<MeshFilter>().sharedMesh = lm;
                 var lmr = lGo.AddComponent<MeshRenderer>();
                 lmr.sharedMaterial = lk.isSalt ? saltMat : lakeMat;
                 lmr.shadowCastingMode = ShadowCastingMode.Off;
             }
+        }
+
+        private static bool IsPointInAnyLake(Vector3 wp, float marginMeters)
+        {
+            for (int i = 0; i < LakesLL.Length; i++)
+            {
+                var lk = LakesLL[i];
+                Vector3 c = CampaignData.LatLonToWorld(lk.lat, lk.lon);
+                float rx = (lk.rxDeg / (CampaignData.LonMax - CampaignData.LonMin)) * CampaignData.TerrainWidth * 1.15f + marginMeters;
+                float rz = (lk.ryDeg / (CampaignData.LatMax - CampaignData.LatMin)) * CampaignData.TerrainLength * 1.15f + marginMeters;
+                float dx = (wp.x - c.x) / rx;
+                float dz = (wp.z - c.z) / rz;
+                if (dx * dx + dz * dz < 1.0f) return true;
+            }
+            return false;
+        }
+
+        private static bool IsPointNearRiver(Vector3 wp, float marginMeters)
+        {
+            float m2 = marginMeters * marginMeters;
+            for (int i = 0; i < RiverSamples.Count; i++)
+            {
+                float dx = RiverSamples[i].pos.x - wp.x;
+                float dz = RiverSamples[i].pos.z - wp.z;
+                if (dx * dx + dz * dz < m2) return true;
+            }
+            return false;
+        }
+
+        private static bool IsDryLandSafe(Vector3 wp, Terrain terrain)
+        {
+            if (IsPointInAnyLake(wp, 3.8f)) return false;
+            if (IsPointNearRiver(wp, 6.2f)) return false;
+            float y = terrain.SampleHeight(wp) + terrain.transform.position.y;
+            return y >= CampaignData.SeaLevelY + 0.72f;
         }
 
         private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
@@ -769,7 +963,7 @@ namespace Fetih.EditorTools
 
                 var slot = new GameObject("ModelSlot");
                 slot.transform.SetParent(go.transform, false);
-                FetihMeshGen.PopulateCityArchitecture(c, slot.transform, m, terrain);
+                FetihMeshGen.PopulateCityArchitecture(c, slot.transform, m, terrain, wp => IsDryLandSafe(wp, terrain));
             }
 
             // 32 Kırsal Köy, Kervansaray, Yel Değirmeni & Dağ Geçidi Kalesi!
@@ -816,18 +1010,18 @@ namespace Fetih.EditorTools
         private static Vector3 FindDryLandNear(Vector3 p, Terrain terrain)
         {
             float y = terrain.SampleHeight(p);
-            if (y >= CampaignData.SeaLevelY + 0.55f) { p.y = y; return p; }
-            for (float r = 2f; r <= 18f; r += 2f)
+            if (y >= CampaignData.SeaLevelY + 0.65f && !IsPointInAnyLake(p, 6.0f)) { p.y = y; return p; }
+            for (float r = 2f; r <= 32f; r += 2f)
             {
-                for (int a = 0; a < 12; a++)
+                for (int a = 0; a < 16; a++)
                 {
-                    float rad = a * Mathf.PI * 2f / 12f;
+                    float rad = a * Mathf.PI * 2f / 16f;
                     Vector3 cand = new Vector3(p.x + Mathf.Cos(rad) * r, 0f, p.z + Mathf.Sin(rad) * r);
                     float cy = terrain.SampleHeight(cand);
-                    if (cy >= CampaignData.SeaLevelY + 0.65f) { cand.y = cy; return cand; }
+                    if (cy >= CampaignData.SeaLevelY + 0.72f && !IsPointInAnyLake(cand, 6.0f)) { cand.y = cy; return cand; }
                 }
             }
-            p.y = Mathf.Max(y, CampaignData.SeaLevelY + 0.6f);
+            p.y = Mathf.Max(y, CampaignData.SeaLevelY + 0.72f);
             return p;
         }
 
@@ -847,7 +1041,7 @@ namespace Fetih.EditorTools
             br.transform.SetParent(parent);
         }
 
-        private static Transform CreateNavalFleets(FetihMeshGen.ArchMaterials m)
+        private static Transform CreateNavalFleets(Terrain terrain, FetihMeshGen.ArchMaterials m)
         {
             var root = new GameObject("OttomanFleet").transform;
             var ships = new (float lat, float lon, string fid)[]
@@ -858,20 +1052,81 @@ namespace Fetih.EditorTools
                 (36.95f, 25.30f, "venedik"), (36.20f, 27.45f, "rodos"),   (35.85f, 29.60f, "osmanli"),
                 (36.15f, 32.80f, "karaman"), (35.85f, 34.60f, "kibris"),  (42.20f, 29.40f, "osmanli"),
                 (42.45f, 32.80f, "candar"),  (42.30f, 35.60f, "candar"),  (41.55f, 38.40f, "trabzon"),
-                (41.35f, 39.65f, "trabzon"), (38.25f, 26.40f, "ceneviz"), (39.85f, 23.60f, "osmanli"),
+                (41.35f, 39.65f, "trabzon"), (38.28f, 25.95f, "ceneviz"), (39.85f, 23.60f, "osmanli"),
                 (35.75f, 25.10f, "venedik"),
             };
             for (int i = 0; i < ships.Length; i++)
             {
                 var s = ships[i];
+                Vector3 wp = FindDeepWaterNear(CampaignData.LatLonToWorld(s.lat, s.lon), terrain);
                 var ship = FetihMeshGen.CreateOttomanGalley($"Kadirga_{i + 1}_{s.fid}", m, s.fid);
                 ship.transform.SetParent(root);
-                Vector3 wp = CampaignData.LatLonToWorld(s.lat, s.lon);
                 wp.y = CampaignData.SeaLevelY;
                 ship.transform.position = wp;
                 ship.transform.rotation = Quaternion.Euler(0f, 28f + i * 31f, 0f);
             }
             return root;
+        }
+
+        private static Vector3 FindDeepWaterNear(Vector3 p, Terrain terrain)
+        {
+            bool IsDeepOpenSea(Vector3 c)
+            {
+                if (c.x < 25f || c.x > CampaignData.TerrainWidth - 25f || c.z < 25f || c.z > CampaignData.TerrainLength - 25f) return false;
+                if (terrain.SampleHeight(c) > CampaignData.SeaLevelY - 1.2f) return false;
+                for (int a = 0; a < 8; a++)
+                {
+                    float rad = a * Mathf.PI * 0.25f;
+                    if (terrain.SampleHeight(c + new Vector3(Mathf.Cos(rad) * 8.0f, 0f, Mathf.Sin(rad) * 8.0f)) > CampaignData.SeaLevelY - 0.6f)
+                        return false;
+                }
+                return true;
+            }
+            if (IsDeepOpenSea(p)) return p;
+            for (float r = 6f; r <= 90f; r += 6f)
+            {
+                for (int a = 0; a < 16; a++)
+                {
+                    float rad = a * Mathf.PI * 2f / 16f;
+                    Vector3 cand = new Vector3(p.x + Mathf.Cos(rad) * r, 0f, p.z + Mathf.Sin(rad) * r);
+                    if (IsDeepOpenSea(cand)) return cand;
+                }
+            }
+            return p;
+        }
+
+        private static void RunMapQualityAudit(Terrain terrain, Transform shipsRoot)
+        {
+            int shipsOnLand = 0, housesInWater = 0;
+            if (shipsRoot != null)
+            {
+                foreach (Transform sh in shipsRoot)
+                    if (terrain.SampleHeight(sh.position) >= CampaignData.SeaLevelY - 0.3f) shipsOnLand++;
+            }
+            var citiesRoot = GameObject.Find("Cities");
+            if (citiesRoot != null)
+            {
+                var toRemove = new List<GameObject>();
+                foreach (Transform r in citiesRoot.GetComponentsInChildren<Transform>())
+                {
+                    if (r.name != "MedievalHouse" && r.name != "MarketTent") continue;
+                    Vector3 wp = r.position;
+                    if (terrain.SampleHeight(wp) < CampaignData.SeaLevelY + 0.45f || IsPointInAnyLake(wp, 1.2f) || IsPointNearRiver(wp, 4.8f))
+                        toRemove.Add(r.gameObject);
+                }
+                foreach (var go in toRemove) Object.DestroyImmediate(go);
+                // Re-verify after cleanup
+                foreach (Transform r in citiesRoot.GetComponentsInChildren<Transform>())
+                {
+                    if (r.name != "MedievalHouse") continue;
+                    Vector3 wp = r.position;
+                    if (terrain.SampleHeight(wp) < CampaignData.SeaLevelY + 0.45f || IsPointInAnyLake(wp, 1.2f) || IsPointNearRiver(wp, 4.8f))
+                        housesInWater++;
+                }
+                Debug.Log($"[Fetih QA AUDIT] Pruned {toRemove.Count} water/river-edge houses; Remaining ShipsOnLand={shipsOnLand}, HousesInWaterOrLakeOrRiver={housesInWater}");
+                return;
+            }
+            Debug.Log($"[Fetih QA AUDIT] ShipsOnLand={shipsOnLand}, HousesInWaterOrLake={housesInWater}");
         }
 
         private static void CreateFactionPatrols(Terrain terrain, FetihMeshGen.ArchMaterials m)

@@ -127,6 +127,17 @@ public class RealEarthMapBaker {
         new[]{ new[]{39.55,41.55}, new[]{40.05,42.80}, new[]{40.12,44.20} }, // Aras
     };
 
+    // Major 1432 Cities for Bannerlord-style surrounding farmland patchwork (lat, lon, farmRadiusDeg)
+    static readonly double[][] FARM_CENTERS_LL = new double[][] {
+        new[]{41.01,28.94,0.24}, new[]{41.72,26.74,0.34}, new[]{40.19,29.06,0.32}, new[]{40.64,22.94,0.28},
+        new[]{42.14,24.75,0.28}, new[]{42.70,23.32,0.26}, new[]{43.32,21.90,0.26}, new[]{41.99,21.43,0.24},
+        new[]{39.93,32.86,0.34}, new[]{37.87,32.49,0.38}, new[]{38.73,35.48,0.30}, new[]{40.65,35.83,0.26},
+        new[]{39.75,37.02,0.26}, new[]{38.62,27.43,0.30}, new[]{38.42,27.13,0.24}, new[]{37.00,35.32,0.36},
+        new[]{37.58,36.94,0.24}, new[]{36.20,37.13,0.34}, new[]{37.91,40.04,0.34}, new[]{39.75,39.49,0.26},
+        new[]{39.90,41.27,0.26}, new[]{38.70,39.25,0.24}, new[]{38.50,43.58,0.22}, new[]{41.00,39.73,0.22},
+        new[]{41.39,33.78,0.24}, new[]{39.42,29.98,0.26}, new[]{36.90,30.71,0.24}, new[]{37.98,23.73,0.22},
+    };
+
     // Real Major Lakes: (lat, lon, rxDegLon, ryDegLat, isSaltLake)
     static readonly double[][] LAKES_LL = new double[][] {
         new[]{ 41.05, 20.72, 0.12, 0.14, 0 }, // Ohri
@@ -220,6 +231,34 @@ public class RealEarthMapBaker {
                 meters[row + x] = SampleRawMeters(lon, lat);
             }
         });
+
+        // 2b) 2-Pass Median & Coastal Spike Despiker — eliminates corrupted single-pixel SRTM spikes & coastal needles!
+        for (int dp = 0; dp < 2; dp++) {
+            float[] cleanM = (float[])meters.Clone();
+            Parallel.For(1, H - 1, y => {
+                float[] nb = new float[8];
+                int row = y * W;
+                for (int x = 1; x < W - 1; x++) {
+                    int idx = row + x;
+                    float c = meters[idx];
+                    if (c <= 0f) continue;
+                    nb[0] = meters[idx - W - 1]; nb[1] = meters[idx - W]; nb[2] = meters[idx - W + 1];
+                    nb[3] = meters[idx - 1];                              nb[4] = meters[idx + 1];
+                    nb[5] = meters[idx + W - 1]; nb[6] = meters[idx + W]; nb[7] = meters[idx + W + 1];
+                    int waterN = 0; float maxLandN = 0f;
+                    for (int k = 0; k < 8; k++) { if (nb[k] <= 0f) waterN++; else if (nb[k] > maxLandN) maxLandN = nb[k]; }
+                    Array.Sort(nb);
+                    float med = (nb[3] + nb[4]) * 0.5f;
+                    // Isolated coastal pinnacle / 1-px island spike surrounded by water: clamp cleanly!
+                    if (waterN >= 4 && c > 240f) {
+                        cleanM[idx] = Math.Min(c, Math.Max(140f, maxLandN * 0.85f));
+                    } else if (c > Math.Max(0f, med) + 210f && c > nb[6] + 150f) {
+                        cleanM[idx] = Math.Max(0f, med) + 120f;
+                    }
+                }
+            });
+            meters = cleanM;
+        }
 
         // Carve crisp open Bosphorus, Golden Horn & Dardanelles so narrow straits stay unmistakably navigable water!
         Action<double[][], double> carveStraitLL = (pts, radDeg) => {
@@ -339,7 +378,17 @@ public class RealEarthMapBaker {
                 for (int x = 2; x < W - 2; x++) {
                     int i = row + x;
                     if (meters[i] <= 0f) continue;
-                    if (meters[i-1] <= 0f || meters[i+1] <= 0f || meters[i-W] <= 0f || meters[i+W] <= 0f) continue;
+                    // Coastal pixel? Clamp anomalous spires to land-neighbor average + 1.4m (ZERO coastal needle spikes!)
+                    if (meters[i-1] <= 0f || meters[i+1] <= 0f || meters[i-W] <= 0f || meters[i+W] <= 0f) {
+                        float lSum = 0f; int lCnt = 0;
+                        int[] off = new int[]{ -1, 1, -W, W, -W-1, -W+1, W-1, W+1 };
+                        for (int k = 0; k < 8; k++) {
+                            if (meters[i + off[k]] > 0f) { lSum += unityY[i + off[k]]; lCnt++; }
+                        }
+                        float maxCoastY = lCnt > 0 ? (lSum / lCnt) + 1.25f : SeaLevelY + 1.4f;
+                        if (unityY[i] > maxCoastY) tmpY[i] = Lerp(unityY[i], maxCoastY, 0.80f);
+                        continue;
+                    }
                     float avg = (unityY[i] * 3f + unityY[i-1] + unityY[i+1] + unityY[i-W] + unityY[i+W]
                                + (unityY[i-W-1] + unityY[i-W+1] + unityY[i+W-1] + unityY[i+W+1]) * 0.5f) / 9f;
                     // Very smooth wide lowlands/valleys (<900m), graceful natural slopes on mountains
@@ -348,6 +397,41 @@ public class RealEarthMapBaker {
                 }
             });
             unityY = tmpY;
+        }
+
+        // 2c) Carve real depressions into unityY for all 11 lakes so lake water sits INSIDE its basin (NEVER floods shoreline cities!)
+        foreach (var lk in LAKES_LL) {
+            double cLat = lk[0], cLon = lk[1], rx = lk[2], ry = lk[3];
+            int cx = Math.Max(0, Math.Min(W - 1, (int)((cLon - LonMin) / (LonMax - LonMin) * (W - 1))));
+            int cy = Math.Max(0, Math.Min(H - 1, (int)((LatMax - cLat) / (LatMax - LatMin) * (H - 1))));
+            // Find true low basin floor near lake center (never mountain rim!)
+            float floorY = unityY[cy * W + cx];
+            int yMin = Math.Max(0, (int)((LatMax - (cLat + ry * 1.4)) / (LatMax - LatMin) * (H - 1)));
+            int yMax = Math.Min(H - 1, (int)((LatMax - (cLat - ry * 1.4)) / (LatMax - LatMin) * (H - 1)));
+            int xMin = Math.Max(0, (int)((cLon - rx * 1.4 - LonMin) / (LonMax - LonMin) * (W - 1)));
+            int xMax = Math.Min(W - 1, (int)((cLon + rx * 1.4 - LonMin) / (LonMax - LonMin) * (W - 1)));
+            for (int y = yMin; y <= yMax; y++) {
+                double lat = LatMax - ((double)y / (H - 1)) * (LatMax - LatMin);
+                for (int x = xMin; x <= xMax; x++) {
+                    double lon = LonMin + ((double)x / (W - 1)) * (LonMax - LonMin);
+                    double dx = (lon - cLon) / rx, dy = (lat - cLat) / ry;
+                    if (dx * dx + dy * dy < 0.35 && unityY[y * W + x] < floorY) floorY = unityY[y * W + x];
+                }
+            }
+            for (int y = yMin; y <= yMax; y++) {
+                double lat = LatMax - ((double)y / (H - 1)) * (LatMax - LatMin);
+                for (int x = xMin; x <= xMax; x++) {
+                    double lon = LonMin + ((double)x / (W - 1)) * (LonMax - LonMin);
+                    double dx = (lon - cLon) / rx, dy = (lat - cLat) / ry;
+                    float dist = (float)Math.Sqrt(dx * dx + dy * dy);
+                    float wob = (Noise(x * 0.08f, y * 0.08f) - 0.5f) * 0.14f;
+                    float tCarve = Smooth(1.02f - (dist + wob));
+                    if (tCarve > 0.01f) {
+                        float targetY = floorY - 0.85f * tCarve;
+                        unityY[y * W + x] = Lerp(unityY[y * W + x], Math.Min(unityY[y * W + x], targetY), tCarve);
+                    }
+                }
+            }
         }
 
         Func<float[], float, float, float> SampleGrid = (arr, fx, fy) => {
@@ -514,6 +598,49 @@ public class RealEarthMapBaker {
                             r = Lerp(r, 0.80f, saltT * 0.82f);
                             g = Lerp(g, 0.81f, saltT * 0.82f);
                             b = Lerp(b, 0.82f, saltT * 0.82f);
+                        }
+
+                        // Bannerlord-style medieval farmland patchwork around major cities (wheat fields, ploughed loam, olive plots!)
+                        float farmAmt = 0f;
+                        if (slope < 0.22f && mC > 6f && mC < 1450f && lk < 0.2f) {
+                            for (int fc = 0; fc < FARM_CENTERS_LL.Length; fc++) {
+                                double dLat = lat - FARM_CENTERS_LL[fc][0];
+                                double dLon = (lon - FARM_CENTERS_LL[fc][1]) * 0.78;
+                                double fr = FARM_CENTERS_LL[fc][2];
+                                double d2 = dLat * dLat + dLon * dLon;
+                                if (d2 < fr * fr) {
+                                    float falloff = Smooth(1f - (float)Math.Sqrt(d2) / (float)fr);
+                                    if (falloff > farmAmt) farmAmt = falloff;
+                                }
+                            }
+                        }
+                        if (farmAmt > 0.05f) {
+                            // Rotated rectangular plot grid with furrow stripes & hedgerow borders
+                            float uF = (float)(lon * 22.0 * 0.866 - lat * 22.0 * 0.5);
+                            float vF = (float)(lon * 22.0 * 0.5   + lat * 22.0 * 0.866);
+                            int cellX = (int)Math.Floor(uF), cellY = (int)Math.Floor(vF);
+                            float fu = uF - cellX, fv = vF - cellY;
+                            float cellId = Hash(cellX * 13 + 7, cellY * 29 + 3);
+                            float hedge = (fu < 0.07f || fu > 0.93f || fv < 0.07f || fv > 0.93f) ? 1f : 0f;
+                            float furrow = (float)Math.Sin((cellId > 0.5f ? fu : fv) * 38.0) * 0.025f;
+                            float fR, fG, fB;
+                            if (cellId < 0.30f)      { fR = 0.56f; fG = 0.47f; fB = 0.25f; } // Golden wheat
+                            else if (cellId < 0.55f) { fR = 0.44f; fG = 0.34f; fB = 0.22f; } // Tilled brown earth
+                            else if (cellId < 0.80f) { fR = 0.35f; fG = 0.43f; fB = 0.21f; } // Green barley/pasture
+                            else                     { fR = 0.48f; fG = 0.45f; fB = 0.27f; } // Harvest stubble
+                            fR = Lerp(fR + furrow, 0.21f, hedge * 0.72f);
+                            fG = Lerp(fG + furrow, 0.28f, hedge * 0.72f);
+                            fB = Lerp(fB + furrow, 0.14f, hedge * 0.72f);
+                            float fMix = farmAmt * Smooth(1f - slope / 0.22f) * 0.68f;
+                            r = Lerp(r, fR, fMix); g = Lerp(g, fG, fMix); b = Lerp(b, fB, fMix);
+                        }
+
+                        // Subtle sandy/pebble lakebed under carved lake basins
+                        if (lk > 0.35f && sl < 0.2f) {
+                            float lb = Smooth((lk - 0.35f) / 0.45f);
+                            r = Lerp(r, 0.24f, lb * 0.75f);
+                            g = Lerp(g, 0.31f, lb * 0.75f);
+                            b = Lerp(b, 0.29f, lb * 0.75f);
                         }
 
                         // Subtle Roman / Ottoman imperial road tint
