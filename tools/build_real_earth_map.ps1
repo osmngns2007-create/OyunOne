@@ -142,19 +142,24 @@ public class RealEarthMapBaker {
         new[]{ 38.48, 39.42, 0.11, 0.04, 0 }, // Hazar Gölü
     };
 
-    // Map real SRTM elevation (meters) -> realistic Bannerlord Unity height [0..1] (TerrainHeight = 56m, SeaLevel = 12m)
-    public const float TerrainHeight = 56f;
-    public const float SeaLevelY = 12f;
+    // Map real SRTM elevation (meters) -> PLAYABLE BANNERLORD proportions (TerrainHeight = 40m, SeaLevel = 10m)
+    public const float TerrainHeight = 40f;
+    public const float SeaLevelY = 10f;
     static float RealMetersToUnityY(float m) {
         if (m <= 0f) {
             float d = Clamp01(-m / 2400f);
-            return SeaLevelY - (float)Math.Pow(d, 0.55) * 11.2f - (m < -0.1f ? 0.30f : 0f);
+            return SeaLevelY - (float)Math.Pow(d, 0.55) * 9.2f - (m < -0.1f ? 0.25f : 0f);
         }
-        // True realistic Earth relief proportions: wide flat plains, smooth elevated Anatolian plateau,
-        // graceful natural 18°-28° mountain slopes (ZERO spiky crags or exaggerated cones!)
-        float u = Clamp01(m / 5200f);
-        float rise = (float)Math.Pow(u, 0.86) * 41.5f + Math.Min(m, 220f) / 220f * 0.85f;
-        return SeaLevelY + 0.20f + rise;
+        // Game-design relief curve:
+        // - Lowlands & valleys (0..650m): wide, flat, super playable plains (+0.2m..+4.2m)
+        // - Rolling hills & Anatolian plateau (650..1800m): gentle navigable uplands (+4.2m..+13.5m)
+        // - Major mountain ranges (1800..3200m): majestic scenic ridges (+13.5m..+22.5m)
+        // - Extreme peaks (3200..5137m): soft compression cap (+22.5m..+27.5m — NEVER oversized!)
+        float low  = Math.Min(m, 650f) / 650f * 3.8f;
+        float mid  = Clamp01((m - 650f) / 1350f);
+        float high = Clamp01((m - 2000f) / 3200f);
+        float rise = low + (float)Math.Pow(mid, 1.15) * 10.2f + (float)Math.Pow(high, 0.72) * 13.5f;
+        return SeaLevelY + 0.18f + rise;
     }
 
     public static string BakeAll(string cacheDir, string projectRoot, string previewPath) {
@@ -323,23 +328,22 @@ public class RealEarthMapBaker {
             }
         }
 
-        // Convert real meters -> Unity height [0..TerrainHeight] with 3-pass geological smoothing on land
-        // (eliminates 1px SRTM noise/wrinkles on plains & gives sweeping realistic mountain slopes while keeping sharp coastlines!)
+        // Convert real meters -> Unity height [0..TerrainHeight] with 5-pass broad geological smoothing on land
+        // (creates wide playable Bannerlord plains/valleys and graceful sweeping mountains while keeping razor-sharp coastlines!)
         float[] unityY = new float[W * H];
         for (int i = 0; i < W * H; i++) unityY[i] = RealMetersToUnityY(meters[i]);
-        for (int pass = 0; pass < 3; pass++) {
+        for (int pass = 0; pass < 5; pass++) {
             float[] tmpY = (float[])unityY.Clone();
             Parallel.For(2, H - 2, y => {
                 int row = y * W;
                 for (int x = 2; x < W - 2; x++) {
                     int i = row + x;
                     if (meters[i] <= 0f) continue;
-                    // Don't blur across sea boundary
                     if (meters[i-1] <= 0f || meters[i+1] <= 0f || meters[i-W] <= 0f || meters[i+W] <= 0f) continue;
-                    float avg = (unityY[i] * 4f + unityY[i-1] + unityY[i+1] + unityY[i-W] + unityY[i+W]
-                               + (unityY[i-W-1] + unityY[i-W+1] + unityY[i+W-1] + unityY[i+W+1]) * 0.5f) / 10f;
-                    // Stronger smoothing on lowlands/plains, gentle geological smoothing on high peaks
-                    float blend = meters[i] < 450f ? 0.85f : 0.55f;
+                    float avg = (unityY[i] * 3f + unityY[i-1] + unityY[i+1] + unityY[i-W] + unityY[i+W]
+                               + (unityY[i-W-1] + unityY[i-W+1] + unityY[i+W-1] + unityY[i+W+1]) * 0.5f) / 9f;
+                    // Very smooth wide lowlands/valleys (<900m), graceful natural slopes on mountains
+                    float blend = meters[i] < 900f ? 0.92f : 0.68f;
                     tmpY[i] = Lerp(unityY[i], avg, blend);
                 }
             });

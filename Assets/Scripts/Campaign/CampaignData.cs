@@ -42,10 +42,10 @@ namespace Fetih.Campaign
         // Unity Terrain gerçek dünya ölçüleri (metre) — ~1.94:1 gerçek en-boy oranıyla birebir!
         public const float TerrainWidth  = 2600f;
         public const float TerrainLength = 1340f;
-        public const float TerrainHeight = 56f;
+        public const float TerrainHeight = 40f;
 
-        // Gerçekçi doğal dağ yüksekliği: deniz seviyesi 12m, Ağrı Dağı ~54m (abartısız, doğal 18°-28° yamaçlar!)
-        public const float SeaLevelY = 12.0f;
+        // Oynanabilir Bannerlord dağ dengesi: deniz 10m, ovalar ferah ve düz, zirveler ~37m (abartısız, doğal!)
+        public const float SeaLevelY = 10.0f;
         public const float SeaLevelNormalized = SeaLevelY / TerrainHeight;
 
         /// <summary>Gerçek Enlem/Boylam (lat, lon) -> Unity Terrain (X, Y, Z) dönüşümü.</summary>
@@ -101,7 +101,7 @@ namespace Fetih.Campaign
         public static readonly CityDefinition[] Cities =
         {
             // ---- OSMANLI DEVLETİ (1432: Sultan II. Murad) ----
-            new() { id = "edirne",        displayName = "Edirne",           factionId = "osmanli",     lat = 41.70f, lon = 26.64f, tier = CityTier.Capital,   garrison = 5000, taxPerMonth = 85, archStyle = "ottoman" },
+            new() { id = "edirne",        displayName = "Edirne",           factionId = "osmanli",     lat = 41.72f, lon = 26.74f, tier = CityTier.Capital,   garrison = 5000, taxPerMonth = 85, archStyle = "ottoman" },
             new() { id = "bursa",         displayName = "Bursa",            factionId = "osmanli",     lat = 40.19f, lon = 29.06f, tier = CityTier.GreatCity, garrison = 3200, taxPerMonth = 70, archStyle = "ottoman" },
             new() { id = "iznik",         displayName = "İznik",            factionId = "osmanli",     lat = 40.43f, lon = 29.72f, tier = CityTier.Town,      garrison = 1400, taxPerMonth = 30, archStyle = "ottoman" },
             new() { id = "gelibolu",      displayName = "Gelibolu",         factionId = "osmanli",     lat = 40.41f, lon = 26.67f, tier = CityTier.Town,      garrison = 2100, taxPerMonth = 35, isPort = true, archStyle = "ottoman" },
@@ -119,7 +119,7 @@ namespace Fetih.Campaign
             new() { id = "antalya",       displayName = "Antalya",          factionId = "osmanli",     lat = 36.90f, lon = 30.71f, tier = CityTier.Town,      garrison = 1700, taxPerMonth = 38, isPort = true, archStyle = "seljuk" },
 
             // ---- AKKOYUNLU DEVLETİ (Doğu Anadolu'nun Güçlü Türkmen Devleti!) ----
-            new() { id = "diyarbakir",    displayName = "Diyarbakır (Amid)",factionId = "akkoyunlu",   lat = 37.91f, lon = 40.13f, tier = CityTier.Capital,   garrison = 4600, taxPerMonth = 72, archStyle = "basalt" },
+            new() { id = "diyarbakir",    displayName = "Diyarbakır (Amid)",factionId = "akkoyunlu",   lat = 37.91f, lon = 40.04f, tier = CityTier.Capital,   garrison = 4600, taxPerMonth = 72, archStyle = "basalt" },
             new() { id = "erzincan",      displayName = "Erzincan",         factionId = "akkoyunlu",   lat = 39.75f, lon = 39.49f, tier = CityTier.Town,      garrison = 2400, taxPerMonth = 38, archStyle = "seljuk" },
             new() { id = "erzurum",       displayName = "Erzurum",          factionId = "akkoyunlu",   lat = 39.90f, lon = 41.27f, tier = CityTier.GreatCity, garrison = 3200, taxPerMonth = 46, archStyle = "seljuk" },
             new() { id = "harput",        displayName = "Harput",           factionId = "akkoyunlu",   lat = 38.70f, lon = 39.25f, tier = CityTier.Town,      garrison = 2000, taxPerMonth = 30, archStyle = "seljuk" },

@@ -236,19 +236,21 @@ namespace Fetih.EditorTools
             SetTex(TreeMaskPath,    TextureImporterType.Default,   false, TextureWrapMode.Clamp, 2048, true,  true);
             SetTex(MinimapPath,     TextureImporterType.Default,   true,  TextureWrapMode.Clamp, 2048, false, false);
 
-            foreach (var l in new[] { "grass", "rock", "steppe", "road" })
+            foreach (var l in new[] { "grass", "rock", "steppe", "road", "forest" })
             {
-                SetTex($"Assets/Textures/Terrain/{l}_albedo.jpg", TextureImporterType.Default,   true,  TextureWrapMode.Repeat, 512, false, false);
-                SetTex($"Assets/Textures/Terrain/{l}_normal.png", TextureImporterType.NormalMap, false, TextureWrapMode.Repeat, 512, false, false);
+                SetTex($"Assets/Textures/Terrain/{l}_albedo.jpg", TextureImporterType.Default,   true,  TextureWrapMode.Repeat, 2048, false, false);
+                SetTex($"Assets/Textures/Terrain/{l}_normal.png", TextureImporterType.NormalMap, false, TextureWrapMode.Repeat, 2048, false, false);
             }
             SetTex(WaterNormalPath, TextureImporterType.NormalMap, false, TextureWrapMode.Repeat, 512, false, false);
             SetTex(WaterFoamPath,   TextureImporterType.Default,   false, TextureWrapMode.Repeat, 512, false, false);
             SetTex(CloudTexPath,    TextureImporterType.Default,   true,  TextureWrapMode.Clamp,  512, false, false);
 
-            SetTex("Assets/Textures/Arch/arch_byz_wall.jpg", TextureImporterType.Default, true, TextureWrapMode.Repeat, 256, false, false);
-            SetTex("Assets/Textures/Arch/arch_ashlar.jpg",   TextureImporterType.Default, true, TextureWrapMode.Repeat, 256, false, false);
-            SetTex("Assets/Textures/Arch/arch_roof.jpg",     TextureImporterType.Default, true, TextureWrapMode.Repeat, 256, false, false);
-            SetTex("Assets/Textures/Arch/tree_foliage.jpg",  TextureImporterType.Default, true, TextureWrapMode.Repeat, 256, false, false);
+            foreach (var a in new[] { "arch_byz_wall", "arch_ashlar", "arch_roof", "arch_plaster", "tree_bark" })
+            {
+                SetTex($"Assets/Textures/Arch/{a}.jpg",        TextureImporterType.Default,   true,  TextureWrapMode.Repeat, 1024, false, false);
+                SetTex($"Assets/Textures/Arch/{a}_normal.png", TextureImporterType.NormalMap, false, TextureWrapMode.Repeat, 1024, false, false);
+            }
+            SetTex("Assets/Textures/Arch/tree_foliage.jpg",  TextureImporterType.Default, true, TextureWrapMode.Repeat, 512, false, false);
 
             foreach (var f in Directory.GetFiles("Assets/Textures/Arch", "banner_*.png"))
                 SetTex(f.Replace('\\', '/'), TextureImporterType.Default, true, TextureWrapMode.Clamp, 256, false, false);
@@ -262,7 +264,7 @@ namespace Fetih.EditorTools
             ti.wrapMode = wrap;
             ti.maxTextureSize = maxSize;
             ti.isReadable = readable;
-            ti.anisoLevel = uncompressed ? 2 : 8;
+            ti.anisoLevel = uncompressed ? 2 : 16;
             ti.mipmapEnabled = !uncompressed;
             ti.textureCompression = uncompressed ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
             ti.SaveAndReimport();
@@ -284,17 +286,19 @@ namespace Fetih.EditorTools
             mat.SetTexture("_DetailRockN",  AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/rock_normal.png"));
             mat.SetTexture("_DetailEarth",  AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/steppe_albedo.jpg"));
             mat.SetTexture("_DetailEarthN", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/steppe_normal.png"));
-            mat.SetTexture("_DetailRoad",   AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/road_albedo.jpg"));
-            mat.SetTexture("_DetailRoadN",  AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/road_normal.png"));
-            mat.SetVector("_TerrainSize",   new Vector4(CampaignData.TerrainWidth, CampaignData.TerrainHeight, CampaignData.TerrainLength, 0f));
-            mat.SetFloat("_MacroNormalStr", 0.80f);
-            mat.SetFloat("_DetailScale",    0.045f);
-            mat.SetFloat("_DetailAlbedoStr",0.38f);
-            mat.SetFloat("_DetailNormalStr",0.58f);
-            mat.SetColor("_HazeColor",      new Color(0.66f, 0.76f, 0.84f, 1f));
-            mat.SetFloat("_HazeStart",      420f);
-            mat.SetFloat("_HazeEnd",        2450f);
-            mat.SetFloat("_HazeMax",        0.26f);
+            mat.SetTexture("_DetailRoad",    AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/road_albedo.jpg"));
+            mat.SetTexture("_DetailRoadN",   AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/road_normal.png"));
+            mat.SetTexture("_DetailForest",  AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/forest_albedo.jpg"));
+            mat.SetTexture("_DetailForestN", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/Terrain/forest_normal.png"));
+            mat.SetVector("_TerrainSize",    new Vector4(CampaignData.TerrainWidth, CampaignData.TerrainHeight, CampaignData.TerrainLength, 0f));
+            mat.SetFloat("_MacroNormalStr",  0.72f);
+            mat.SetFloat("_DetailScale",     0.068f);
+            mat.SetFloat("_DetailAlbedoStr", 0.68f);
+            mat.SetFloat("_DetailNormalStr", 1.05f);
+            mat.SetColor("_HazeColor",       new Color(0.64f, 0.76f, 0.87f, 1f));
+            mat.SetFloat("_HazeStart",       420f);
+            mat.SetFloat("_HazeEnd",         2500f);
+            mat.SetFloat("_HazeMax",         0.28f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -311,6 +315,9 @@ namespace Fetih.EditorTools
                 heights[y, x] = (ushort)(raw[o] | (raw[o + 1] << 8)) / 65535f;
             }
 
+            // Her şehrin altına yumuşak eğimli doğal şehir terası aç (surlar ve mahalleler 100% düz oturur!)
+            FlattenCityFootprints(heights, res);
+
             TerrainData td = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainAssetPath);
             if (td == null) { td = new TerrainData(); AssetDatabase.CreateAsset(td, TerrainAssetPath); }
             td.heightmapResolution = res;
@@ -318,6 +325,47 @@ namespace Fetih.EditorTools
             td.SetHeights(0, 0, heights);
             EditorUtility.SetDirty(td);
             return td;
+        }
+
+        private static void FlattenCityFootprints(float[,] heights, int res)
+        {
+            float seaNorm = (CampaignData.SeaLevelY + 0.55f) / CampaignData.TerrainHeight;
+            foreach (var c in CampaignData.Cities)
+            {
+                Vector3 wp = CampaignData.LatLonToWorld(c.lat, c.lon);
+                float cx = (wp.x / CampaignData.TerrainWidth) * (res - 1);
+                float cz = (wp.z / CampaignData.TerrainLength) * (res - 1);
+                int ix = Mathf.Clamp(Mathf.RoundToInt(cx), 2, res - 3);
+                int iz = Mathf.Clamp(Mathf.RoundToInt(cz), 2, res - 3);
+
+                // Şehir merkezindeki kara yüksekliğini al (kıyı şehirlerinde denize batma önlenir)
+                float targetH = Mathf.Max(heights[iz, ix], seaNorm);
+                bool isMajor = c.tier != CityTier.Town;
+                float flatM  = c.id == "konstantiniyye" ? 20f : (isMajor ? 18f : 14f);
+                float rampM  = 16f;
+                float totalM = flatM + rampM;
+
+                int radX = Mathf.CeilToInt((totalM / CampaignData.TerrainWidth) * res) + 1;
+                int radZ = Mathf.CeilToInt((totalM / CampaignData.TerrainLength) * res) + 1;
+                int x0 = Mathf.Max(0, ix - radX), x1 = Mathf.Min(res - 1, ix + radX);
+                int z0 = Mathf.Max(0, iz - radZ), z1 = Mathf.Min(res - 1, iz + radZ);
+
+                for (int z = z0; z <= z1; z++)
+                {
+                    float wz = ((float)z / (res - 1)) * CampaignData.TerrainLength;
+                    float dz = wz - wp.z;
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        float hCur = heights[z, x];
+                        if (hCur < seaNorm - 0.008f) continue; // Deniz ve koy kıyılarını asla doldurma!
+                        float wx = ((float)x / (res - 1)) * CampaignData.TerrainWidth;
+                        float d = Mathf.Sqrt((wx - wp.x) * (wx - wp.x) + dz * dz);
+                        if (d >= totalM) continue;
+                        float blend = d <= flatM ? 1f : Mathf.SmoothStep(1f, 0f, (d - flatM) / rampM);
+                        heights[z, x] = Mathf.Lerp(hCur, targetH, blend * 0.92f);
+                    }
+                }
+            }
         }
 
         private static void PopulateTerrainTrees(TerrainData td, GameObject[] prefabs)
@@ -362,7 +410,7 @@ namespace Fetih.EditorTools
                 foreach (var c in CampaignData.Cities)
                 {
                     Vector3 cp = CampaignData.LatLonToWorld(c.lat, c.lon);
-                    float minR = c.tier == CityTier.Town ? 11.5f : 15f;
+                    float minR = c.tier == CityTier.Town ? 20f : 27f;
                     if ((wx - cp.x) * (wx - cp.x) + (wz - cp.z) * (wz - cp.z) < minR * minR) { nearCity = true; break; }
                 }
                 if (nearCity) continue;
@@ -394,15 +442,15 @@ namespace Fetih.EditorTools
                 });
             }
 
-            // Şehir çevrelerine Akdeniz & Osmanlı servileri
+            // Şehir dış mahalleleri (varoşlar) çevresine zarif Akdeniz & Osmanlı servileri
             foreach (var c in CampaignData.Cities)
             {
                 Vector3 cp = CampaignData.LatLonToWorld(c.lat, c.lon);
-                float baseR = c.tier == CityTier.Town ? 9.5f : 12.5f;
-                for (int i = 0; i < 12; i++)
+                float baseR = c.tier == CityTier.Town ? 18f : 24f;
+                for (int i = 0; i < 16; i++)
                 {
                     float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                    float d = baseR + (float)rng.NextDouble() * 8f;
+                    float d = baseR + (float)rng.NextDouble() * 11f;
                     float nx = Mathf.Clamp01((cp.x + Mathf.Cos(a) * d) / CampaignData.TerrainWidth);
                     float nz = Mathf.Clamp01((cp.z + Mathf.Sin(a) * d) / CampaignData.TerrainLength);
                     float worldY = td.GetInterpolatedHeight(nx, nz);
@@ -471,11 +519,11 @@ namespace Fetih.EditorTools
                 string skyPath = $"{dir}/FetihSky.mat";
                 Material skyMat = AssetDatabase.LoadAssetAtPath<Material>(skyPath);
                 if (skyMat == null) { skyMat = new Material(skyShader); AssetDatabase.CreateAsset(skyMat, skyPath); }
-                skyMat.SetFloat("_SunSize", 0.028f);
-                skyMat.SetFloat("_AtmosphereThickness", 1.15f);
-                skyMat.SetColor("_SkyTint", new Color(0.32f, 0.54f, 0.78f));
-                skyMat.SetColor("_GroundColor", new Color(0.28f, 0.27f, 0.24f));
-                skyMat.SetFloat("_Exposure", 1.0f);
+                skyMat.SetFloat("_SunSize", 0.025f);
+                skyMat.SetFloat("_AtmosphereThickness", 0.72f);
+                skyMat.SetColor("_SkyTint", new Color(0.28f, 0.52f, 0.84f));
+                skyMat.SetColor("_GroundColor", new Color(0.24f, 0.34f, 0.44f));
+                skyMat.SetFloat("_Exposure", 1.04f);
                 EditorUtility.SetDirty(skyMat);
                 RenderSettings.skybox = skyMat;
             }
@@ -721,7 +769,7 @@ namespace Fetih.EditorTools
 
                 var slot = new GameObject("ModelSlot");
                 slot.transform.SetParent(go.transform, false);
-                FetihMeshGen.PopulateCityArchitecture(c, slot.transform, m);
+                FetihMeshGen.PopulateCityArchitecture(c, slot.transform, m, terrain);
             }
 
             // 32 Kırsal Köy, Kervansaray, Yel Değirmeni & Dağ Geçidi Kalesi!

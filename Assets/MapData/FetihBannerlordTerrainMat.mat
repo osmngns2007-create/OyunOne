@@ -31,6 +31,14 @@ Material:
         m_Texture: {fileID: 2800000, guid: 42132db9b64eafd448602d9fbb9b14b5, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DetailForest:
+        m_Texture: {fileID: 2800000, guid: 797747f9ef55a7b418de2d3837f8749b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailForestN:
+        m_Texture: {fileID: 2800000, guid: 8af79f368738ec74b860f718059ffcfc, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _DetailGrass:
         m_Texture: {fileID: 2800000, guid: 9287693373cfd664396cfe5407ee260c, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -69,15 +77,15 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _DetailAlbedoStr: 0.38
-    - _DetailNormalStr: 0.58
-    - _DetailScale: 0.045
-    - _HazeEnd: 2450
-    - _HazeMax: 0.26
+    - _DetailAlbedoStr: 0.68
+    - _DetailNormalStr: 1.05
+    - _DetailScale: 0.068
+    - _HazeEnd: 2500
+    - _HazeMax: 0.28
     - _HazeStart: 420
-    - _MacroNormalStr: 0.8
+    - _MacroNormalStr: 0.72
     m_Colors:
-    - _HazeColor: {r: 0.66, g: 0.76, b: 0.84, a: 1}
-    - _TerrainSize: {r: 2600, g: 56, b: 1340, a: 0}
+    - _HazeColor: {r: 0.64, g: 0.76, b: 0.87, a: 1}
+    - _TerrainSize: {r: 2600, g: 40, b: 1340, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
