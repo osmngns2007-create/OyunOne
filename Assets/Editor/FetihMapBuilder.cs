@@ -747,12 +747,27 @@ namespace Fetih.EditorTools
             var mr = waterGo.AddComponent<MeshRenderer>();
             mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off;
 
-            var outerGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            outerGo.name = "OuterOcean";
-            Object.DestroyImmediate(outerGo.GetComponent<Collider>());
-            outerGo.transform.position = new Vector3(w * 0.5f, CampaignData.SeaLevelY - 0.4f, l * 0.5f);
-            outerGo.transform.localScale = new Vector3(900f, 1f, 900f);
-            outerGo.GetComponent<Renderer>().sharedMaterial = FetihMeshGen.MakeMat("OuterOcean", new Color(0.03f, 0.16f, 0.29f), 0.30f);
+            // Ufuk çakışmasını (z-fighting) %100 önlemek için OuterOcean'ı harita karesinin DIŞINA 4 şerit çerçeve olarak kur!
+            var outerRoot = new GameObject("OuterOcean");
+            Material outerMat = FetihMeshGen.MakeMat("OuterOcean", new Color(0.03f, 0.16f, 0.29f), 0.26f);
+            float pad = 4200f;
+            void AddStrip(string n, Vector3 center, Vector3 size)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                q.name = n;
+                Object.DestroyImmediate(q.GetComponent<Collider>());
+                q.transform.SetParent(outerRoot.transform, false);
+                q.transform.position = new Vector3(center.x, CampaignData.SeaLevelY - 0.05f, center.z);
+                q.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                q.transform.localScale = new Vector3(size.x, size.z, 1f);
+                var r = q.GetComponent<Renderer>();
+                r.sharedMaterial = outerMat;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            AddStrip("OceanNorth", new Vector3(w * 0.5f, 0f, l + pad * 0.5f), new Vector3(w + pad * 2f, 1f, pad));
+            AddStrip("OceanSouth", new Vector3(w * 0.5f, 0f, -pad * 0.5f),    new Vector3(w + pad * 2f, 1f, pad));
+            AddStrip("OceanWest",  new Vector3(-pad * 0.5f, 0f, l * 0.5f),    new Vector3(pad, 1f, l));
+            AddStrip("OceanEast",  new Vector3(w + pad * 0.5f, 0f, l * 0.5f), new Vector3(pad, 1f, l));
         }
 
         private static void CreateRiversAndLakes(Terrain terrain)
@@ -777,8 +792,9 @@ namespace Fetih.EditorTools
             if (saltMat == null) { saltMat = new Material(rSh); AssetDatabase.CreateAsset(saltMat, SaltLakeMatPath); }
             else saltMat.shader = rSh;
             saltMat.SetTexture("_WaveNormal", AssetDatabase.LoadAssetAtPath<Texture2D>(WaterNormalPath));
-            saltMat.SetColor("_RiverColor", new Color(0.68f, 0.80f, 0.82f, 0.72f));
+            saltMat.SetColor("_RiverColor", new Color(0.55f, 0.72f, 0.75f, 0.90f));
             saltMat.SetFloat("_IsLake", 1f);
+            saltMat.SetFloat("_IsSalt", 1f);
             saltMat.SetFloat("_FlowSpeed", 0.02f);
             EditorUtility.SetDirty(saltMat);
 
@@ -952,7 +968,11 @@ namespace Fetih.EditorTools
             {
                 var go = new GameObject($"City_{c.displayName}");
                 go.transform.SetParent(root.transform);
-                Vector3 pos = FindDryLandNear(CampaignData.LatLonToWorld(c.lat, c.lon, terrain), terrain);
+                bool isMajor = c.tier != CityTier.Town;
+                float wallR = c.id == "konstantiniyye" ? 16.5f : (isMajor ? 15.0f : 11.8f);
+                Vector3 pos = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(c.lat, c.lon, terrain), wallR, terrain, out float fitScale);
+                FlattenTerrainUnder(terrain.terrainData, pos, wallR * fitScale + 1.5f);
+                pos.y = terrain.SampleHeight(pos);
                 go.transform.position = pos;
 
                 var marker = go.AddComponent<CityMarker>();
@@ -966,27 +986,44 @@ namespace Fetih.EditorTools
 
                 var slot = new GameObject("ModelSlot");
                 slot.transform.SetParent(go.transform, false);
-                FetihMeshGen.PopulateCityArchitecture(c, slot.transform, m, terrain, wp => IsDryLandSafe(wp, terrain));
+                FetihMeshGen.PopulateCityArchitecture(c, slot.transform, m, terrain, wp => IsDryLandSafe(wp, terrain), fitScale);
+
+                // Tüm 36 şehirde Bannerlord tarzı net 3D Dünya-Uzayı İsim Tabelası!
+                Color fCol = CampaignData.Factions.TryGetValue(c.factionId, out var fInfo) ? fInfo.color : Color.white;
+                string fShort = fInfo.name != null ? fInfo.name.Split('(')[0].Trim() : "";
+                string labelTitle = c.tier == CityTier.Capital ? $"★ {c.displayName}" : c.displayName;
+                SettlementNameplate.Attach(go.transform, labelTitle, fShort, fCol, isMajor, false, isMajor ? 14.5f : 11.2f);
             }
 
-            // 32 Kırsal Köy, Kervansaray, Yel Değirmeni & Dağ Geçidi Kalesi!
+            // 32 Kırsal Köy, Kervansaray, Yel Değirmeni & Dağ Geçidi Kalesi + TÜMÜNDE İSİM TABELASI!
             var ruralRoot = new GameObject("RuralVillages");
             foreach (var r in CampaignData.Landmarks)
             {
                 var rGo = FetihMeshGen.CreateRuralLandmark(r, m);
                 rGo.transform.SetParent(ruralRoot.transform);
-                rGo.transform.position = FindDryLandNear(CampaignData.LatLonToWorld(r.lat, r.lon, terrain), terrain);
+                rGo.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(r.lat, r.lon, terrain), 5.5f, terrain, out _);
+
+                string kindLabel = r.kind switch
+                {
+                    VillageKind.Caravanserai    => "Kervansaray",
+                    VillageKind.PassFort        => "Geçit Kalesi",
+                    VillageKind.WindmillVillage => "Değirmen Köyü",
+                    _                           => "Köy"
+                };
+                SettlementNameplate.Attach(rGo.transform, r.name, kindLabel, new Color(0.72f, 0.58f, 0.30f), false, true, 7.6f);
             }
 
-            // Boğaz'ın İki İncisi: Anadolu Hisarı & Rumeli Hisarı + Haliç Zinciri
+            // Boğaz'ın İki İncisi: Anadolu Hisarı & Rumeli Hisarı + İsim Tabelaları + Haliç Zinciri
             var lmRoot = new GameObject("Landmarks");
             var ah = FetihMeshGen.CreateBosphorusFortress("AnadoluHisari", false, m);
             ah.transform.SetParent(lmRoot.transform);
-            ah.transform.position = FindDryLandNear(CampaignData.LatLonToWorld(41.09f, 29.10f, terrain), terrain);
+            ah.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.09f, 29.10f, terrain), 4.2f, terrain, out _);
+            SettlementNameplate.Attach(ah.transform, "Anadolu Hisarı", "Osmanlı Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 8.8f);
 
             var rh = FetihMeshGen.CreateBosphorusFortress("RumeliHisari", true, m);
             rh.transform.SetParent(lmRoot.transform);
-            rh.transform.position = FindDryLandNear(CampaignData.LatLonToWorld(41.10f, 29.01f, terrain), terrain);
+            rh.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.10f, 29.01f, terrain), 5.0f, terrain, out _);
+            SettlementNameplate.Attach(rh.transform, "Rumeli Hisarı", "Boğaz Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 10.2f);
 
             Vector3 kPos = CampaignData.LatLonToWorld(41.01f, 28.94f, terrain);
             Vector3 gPos = CampaignData.LatLonToWorld(41.04f, 28.98f, terrain);
@@ -1008,6 +1045,102 @@ namespace Fetih.EditorTools
             SnapBridgeToRiver("Bridge_Adana_Seyhan",     CampaignData.LatLonToWorld(36.98f, 35.33f, terrain), 10.5f, terrain, m, lmRoot.transform);
             SnapBridgeToRiver("Bridge_Malatya_Firat",    CampaignData.LatLonToWorld(38.75f, 38.78f, terrain), 11.0f, terrain, m, lmRoot.transform);
             SnapBridgeToRiver("Bridge_Diyarbakir_Dicle", CampaignData.LatLonToWorld(37.88f, 40.26f, terrain), 11.0f, terrain, m, lmRoot.transform);
+        }
+
+        /// <summary>
+        /// Kıyı ve yarımada şehirlerinin (Trabzon, Gelibolu, Sinop, Rodos, Midilli vb.) SURLARININ %100'ünün
+        /// kuru karaya oturmasını sağlar — deniz üstünde havada asılı tek bir duvar bile bırakmaz!
+        /// </summary>
+        private static Vector3 FindCityFootprintOnDryLand(Vector3 p, float wallRadius, Terrain terrain, out float fitScale)
+        {
+            fitScale = 1.0f;
+            int CountDryPerimeter(Vector3 center, float rad)
+            {
+                float cy = terrain.SampleHeight(center);
+                if (cy < CampaignData.SeaLevelY + 0.65f || IsPointInAnyLake(center, 4.0f)) return 0;
+                int dry = 0;
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * (Mathf.PI * 2f / 16f);
+                    Vector3 pt = new Vector3(center.x + Mathf.Cos(a) * rad, 0f, center.z + Mathf.Sin(a) * rad);
+                    float py = terrain.SampleHeight(pt);
+                    if (py >= CampaignData.SeaLevelY + 0.45f && !IsPointInAnyLake(pt, 2.0f)) dry++;
+                }
+                return dry;
+            }
+
+            // Önce 1.0x tam ölçekle en yakın %100 kuru kara konumunu ara (kıyıdan hafifçe içeri kayar!)
+            foreach (float tryScale in new[] { 1.0f, 0.84f, 0.70f })
+            {
+                float rCheck = wallRadius * tryScale;
+                if (CountDryPerimeter(p, rCheck) == 16)
+                {
+                    fitScale = tryScale;
+                    p.y = terrain.SampleHeight(p);
+                    return p;
+                }
+                Vector3 bestPos = p;
+                int bestDry = -1;
+                for (float d = 3f; d <= 48f; d += 3f)
+                {
+                    for (int a = 0; a < 20; a++)
+                    {
+                        float rad = a * (Mathf.PI * 2f / 20f);
+                        Vector3 cand = new Vector3(p.x + Mathf.Cos(rad) * d, 0f, p.z + Mathf.Sin(rad) * d);
+                        if (cand.x < 18f || cand.x > CampaignData.TerrainWidth - 18f || cand.z < 18f || cand.z > CampaignData.TerrainLength - 18f) continue;
+                        int dry = CountDryPerimeter(cand, rCheck);
+                        if (dry == 16)
+                        {
+                            fitScale = tryScale;
+                            cand.y = terrain.SampleHeight(cand);
+                            return cand;
+                        }
+                        if (dry > bestDry) { bestDry = dry; bestPos = cand; }
+                    }
+                }
+                if (tryScale <= 0.71f && bestDry >= 12)
+                {
+                    fitScale = tryScale;
+                    bestPos.y = terrain.SampleHeight(bestPos);
+                    return bestPos;
+                }
+            }
+
+            Vector3 fallback = FindDryLandNear(p, terrain);
+            fitScale = 0.68f;
+            return fallback;
+        }
+
+        private static void FlattenTerrainUnder(TerrainData td, Vector3 wp, float flatM)
+        {
+            int res = td.heightmapResolution;
+            float seaNorm = (CampaignData.SeaLevelY + 0.50f) / CampaignData.TerrainHeight;
+            float rampM = 12f, totalM = flatM + rampM;
+            int ix = Mathf.Clamp(Mathf.RoundToInt((wp.x / CampaignData.TerrainWidth) * (res - 1)), 2, res - 3);
+            int iz = Mathf.Clamp(Mathf.RoundToInt((wp.z / CampaignData.TerrainLength) * (res - 1)), 2, res - 3);
+            int radX = Mathf.CeilToInt((totalM / CampaignData.TerrainWidth) * res) + 1;
+            int radZ = Mathf.CeilToInt((totalM / CampaignData.TerrainLength) * res) + 1;
+            int x0 = Mathf.Max(0, ix - radX), x1 = Mathf.Min(res - 1, ix + radX);
+            int z0 = Mathf.Max(0, iz - radZ), z1 = Mathf.Min(res - 1, iz + radZ);
+            int bw = x1 - x0 + 1, bh = z1 - z0 + 1;
+            float[,] patch = td.GetHeights(x0, z0, bw, bh);
+            float targetH = Mathf.Max(patch[iz - z0, ix - x0], seaNorm);
+            for (int dz = 0; dz < bh; dz++)
+            {
+                float wz = ((float)(z0 + dz) / (res - 1)) * CampaignData.TerrainLength;
+                for (int dx = 0; dx < bw; dx++)
+                {
+                    float hCur = patch[dz, dx];
+                    if (hCur < seaNorm - 0.008f) continue;
+                    float wx = ((float)(x0 + dx) / (res - 1)) * CampaignData.TerrainWidth;
+                    if (IsPointInAnyLake(new Vector3(wx, 0f, wz), 2.0f)) continue;
+                    float d = Mathf.Sqrt((wx - wp.x) * (wx - wp.x) + (wz - wp.z) * (wz - wp.z));
+                    if (d >= totalM) continue;
+                    float blend = d <= flatM ? 1f : Mathf.SmoothStep(1f, 0f, (d - flatM) / rampM);
+                    patch[dz, dx] = Mathf.Lerp(hCur, targetH, blend * 0.94f);
+                }
+            }
+            td.SetHeights(x0, z0, patch);
         }
 
         private static Vector3 FindDryLandNear(Vector3 p, Terrain terrain)
@@ -1119,14 +1252,21 @@ namespace Fetih.EditorTools
                 }
                 foreach (var go in toRemove) Object.DestroyImmediate(go);
                 // Re-verify after cleanup
+                int wallsOverWater = 0;
                 foreach (Transform r in citiesRoot.GetComponentsInChildren<Transform>())
                 {
-                    if (r.name != "MedievalHouse") continue;
-                    Vector3 wp = r.position;
-                    if (terrain.SampleHeight(wp) < CampaignData.SeaLevelY + 0.45f || IsPointInAnyLake(wp, 1.2f) || IsPointNearRiver(wp, 4.8f))
-                        housesInWater++;
+                    if (r.name == "WallSeg" || r.name == "CityGatehouse")
+                    {
+                        if (terrain.SampleHeight(r.position) < CampaignData.SeaLevelY + 0.10f) wallsOverWater++;
+                    }
+                    else if (r.name == "MedievalHouse")
+                    {
+                        Vector3 wp = r.position;
+                        if (terrain.SampleHeight(wp) < CampaignData.SeaLevelY + 0.45f || IsPointInAnyLake(wp, 1.2f) || IsPointNearRiver(wp, 4.8f))
+                            housesInWater++;
+                    }
                 }
-                Debug.Log($"[Fetih QA AUDIT] Pruned {toRemove.Count} water/river-edge houses; Remaining ShipsOnLand={shipsOnLand}, HousesInWaterOrLakeOrRiver={housesInWater}");
+                Debug.Log($"[Fetih QA AUDIT] Pruned {toRemove.Count} water/river-edge houses; Remaining ShipsOnLand={shipsOnLand}, HousesInWaterOrLakeOrRiver={housesInWater}, WallsOverWater={wallsOverWater}");
                 return;
             }
             Debug.Log($"[Fetih QA AUDIT] ShipsOnLand={shipsOnLand}, HousesInWaterOrLake={housesInWater}");

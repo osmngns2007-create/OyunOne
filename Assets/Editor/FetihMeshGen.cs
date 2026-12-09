@@ -655,14 +655,17 @@ namespace Fetih.EditorTools
         // ============================================================
         //  2) GENİŞ YAYILIMLI, ÇOK MAHALLELİ GERÇEKÇİ ŞEHİR MİMARİSİ!
         // ============================================================
-        public static void PopulateCityArchitecture(CityDefinition c, Transform slot, ArchMaterials m, Terrain terrain, System.Func<Vector3, bool> isDryLandSafe = null)
+        private static CivStyle _activeCiv = CivStyle.Ottoman;
+
+        public static void PopulateCityArchitecture(CityDefinition c, Transform slot, ArchMaterials m, Terrain terrain, System.Func<Vector3, bool> isDryLandSafe = null, float fitScale = 1.0f)
         {
+            _activeCiv = FetihMedievalKit.ResolveCivStyle(c.archStyle, c.factionId, c.id);
             Material bannerMat = m.factionBanners.TryGetValue(c.factionId, out var bm) ? bm : m.factionBanners["osmanli"];
             var rng = new System.Random(c.id.GetHashCode() ^ 1453);
 
-            // Büyük, heybetli, gerçekçi Bannerlord şehir ölçeği!
+            // Büyük, heybetli, gerçekçi Bannerlord şehir ölçeği (dar yarımada/ada şehirlerinde tam karaya sığacak fitScale!)
             bool isMajor = c.tier == CityTier.GreatCity || c.tier == CityTier.Capital;
-            float cityScale = c.id == "konstantiniyye" ? 0.96f : (isMajor ? 0.98f : 0.86f);
+            float cityScale = (c.id == "konstantiniyye" ? 0.96f : (isMajor ? 0.98f : 0.86f)) * Mathf.Clamp(fitScale, 0.58f, 1.0f);
             slot.localScale = Vector3.one * cityScale;
 
             // Arnavut kaldırımlı taş şehir zemini (sadece surların İÇİNE tam oturur — denize/göle taşmaz!)
@@ -753,34 +756,34 @@ namespace Fetih.EditorTools
 
                 if (i == gate1 || i == gate2)
                 {
-                    // İkiz Kuleli Anıtsal Şehir Kapısı (Gatehouse!)
+                    // İkiz Kuleli Anıtsal Şehir Kapısı (-5.5m derin taş temelli — yamaçta asla havada kalmaz!)
                     var gate = new GameObject("CityGatehouse").transform;
                     gate.SetParent(p, false);
                     gate.localPosition = mid;
                     gate.localRotation = Quaternion.Euler(0f, yaw, 0f);
                     AddPart(PrimitiveType.Cube, "GateArchTop", gate, new Vector3(0, h * 0.85f, 0), new Vector3(len + 0.4f, h * 0.55f, 1.85f), wallMat);
                     AddPart(PrimitiveType.Cube, "GateDoorWood", gate, new Vector3(0, h * 0.32f, 0), new Vector3(2.2f, h * 0.7f, 0.35f), woodMat);
-                    AddPart(PrimitiveType.Cube, "GateTowerL", gate, new Vector3(-len * 0.32f, h * 0.65f - 1.2f, 0), new Vector3(2.1f, h * 1.55f + 2.4f, 2.3f), towerMat);
-                    AddPart(PrimitiveType.Cube, "GateTowerR", gate, new Vector3( len * 0.32f, h * 0.65f - 1.2f, 0), new Vector3(2.1f, h * 1.55f + 2.4f, 2.3f), towerMat);
+                    AddPart(PrimitiveType.Cube, "GateTowerL", gate, new Vector3(-len * 0.32f, h * 0.65f - 2.6f, 0), new Vector3(2.1f, h * 1.55f + 5.2f, 2.3f), towerMat);
+                    AddPart(PrimitiveType.Cube, "GateTowerR", gate, new Vector3( len * 0.32f, h * 0.65f - 2.6f, 0), new Vector3(2.1f, h * 1.55f + 5.2f, 2.3f), towerMat);
                 }
                 else
                 {
-                    var seg = AddPart(PrimitiveType.Cube, "WallSeg", p, mid + Vector3.up * (h * 0.5f - 1.4f), new Vector3(len + 0.6f, h + 2.8f, 1.05f), wallMat);
+                    var seg = AddPart(PrimitiveType.Cube, "WallSeg", p, mid + Vector3.up * (h * 0.5f - 2.75f), new Vector3(len + 0.6f, h + 5.5f, 1.05f), wallMat);
                     seg.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
                     for (int k = -2; k <= 2; k++)
-                        AddPart(PrimitiveType.Cube, "Merlon", seg.transform, new Vector3(k * 0.19f, 0.54f, 0f), new Vector3(0.11f, 0.10f, 1.08f), wallMat);
+                        AddPart(PrimitiveType.Cube, "Merlon", seg.transform, new Vector3(k * 0.19f, 0.53f, 0f), new Vector3(0.11f, 0.06f, 1.08f), wallMat);
                 }
 
-                // Köşe burçları (dönüşümlü kare ve sekizgen ağır burçlar + gerçek 3D kiremit kule çatıları!)
+                // Köşe burçları (-5.5m derin taş temelli + otantik alçak kurşun/arduvaz kule başlığı!)
                 if (i % 2 == 0)
                 {
-                    AddCone(p.gameObject, "WallBastion", towerMat, 1.05f, 1.25f, h * 1.48f + 2.8f, 8, p0 + Vector3.up * (h * 0.72f - 1.4f));
+                    AddCone(p.gameObject, "WallBastion", towerMat, 1.05f, 1.25f, h * 1.48f + 5.5f, 8, p0 + Vector3.up * (h * 0.72f - 2.75f));
                     if (pointedRoofs)
-                        FetihMedievalKit.SpawnTowerRoofCap(p, p0 + Vector3.up * (h * 1.42f), 1.35f);
+                        AddCone(p.gameObject, "BastionLeadCap", towerMat, 0.08f, 1.22f, h * 0.42f, 8, p0 + Vector3.up * (h * 1.65f));
                 }
                 else
                 {
-                    var sq = AddPart(PrimitiveType.Cube, "SquareBastion", p, p0 + Vector3.up * (h * 0.68f - 1.4f), new Vector3(2.0f, h * 1.42f + 2.8f, 2.0f), towerMat);
+                    var sq = AddPart(PrimitiveType.Cube, "SquareBastion", p, p0 + Vector3.up * (h * 0.68f - 2.75f), new Vector3(2.0f, h * 1.42f + 5.5f, 2.0f), towerMat);
                     sq.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 }
             }
@@ -859,7 +862,7 @@ namespace Fetih.EditorTools
             AddPart(PrimitiveType.Cube, "WarehouseRoof", harbor, new Vector3(-3.8f, 2.25f, 2.2f), new Vector3(3.7f, 0.42f, 2.4f), m.roofTileDark);
         }
 
-        // ---- Sur İçi Yoğun Mahalleler + Sur Dışı Varoşlar (GERÇEK STÜDYO 3D QUATERNIUS ORTAÇAĞ BİNALARI!) ----
+        // ---- Sur İçi Yoğun Mahalleler + Sur Dışı Varoşlar (5 FARKLI MEDENİYETE ÖZGÜ 2K PBR MİMARİ!) ----
         private static void ScatterUrbanDistrict(Transform p, int count, float rx, float rz, ArchMaterials m, System.Random rng, Vector3[] avoid, float avoidR, bool easternStyle = false)
         {
             FetihMedievalKit.EnsureReady();
@@ -874,8 +877,7 @@ namespace Fetih.EditorTools
                 if (bad) continue;
 
                 float streetYaw = ((i % 4) * 90f) + (float)(rng.NextDouble() * 14.0 - 7.0);
-                int roofVar = easternStyle ? ((i % 3 == 0) ? 2 : 1) : (i % 3);
-                FetihMedievalKit.SpawnStudioHouse(p, pos, streetYaw, false, roofVar, rng);
+                FetihMedievalKit.SpawnCivHouse(p, pos, streetYaw, _activeCiv, false, rng);
             }
         }
 
@@ -915,18 +917,13 @@ namespace Fetih.EditorTools
 
                 Vector3 pos = new Vector3(localXZ.x, localY, localXZ.z);
                 float yaw = baseA * Mathf.Rad2Deg + (float)(rng.NextDouble() * 22.0 - 11.0);
-                if (placed % 7 == 0 && d < minR + 5.0f)
+                if (placed % 8 == 0 && d < minR + 5.0f)
                 {
-                    AddCone(p.gameObject, "MarketTent", (placed % 14 == 0) ? m.tentCrimson : m.tentCream, 0.08f, 1.28f, 1.35f, 4, pos + Vector3.up * 0.68f);
-                    FetihMedievalKit.SpawnStreetProps(p, pos + new Vector3(1.1f, 0f, 0.6f), yaw + 35f, rng);
-                }
-                else if (placed % 9 == 0)
-                {
-                    FetihMedievalKit.SpawnStreetProps(p, pos, yaw, rng);
+                    AddCone(p.gameObject, "MarketTent", (placed % 16 == 0) ? m.tentCrimson : m.tentCream, 0.08f, 1.28f, 1.35f, 4, pos + Vector3.up * 0.68f);
                 }
                 else
                 {
-                    FetihMedievalKit.SpawnStudioHouse(p, pos, yaw, true, placed % 3, rng);
+                    FetihMedievalKit.SpawnCivHouse(p, pos, yaw, _activeCiv, true, rng);
                 }
                 placed++;
             }
@@ -1145,10 +1142,10 @@ namespace Fetih.EditorTools
         private static void BuildFortressMetropolis(Transform p, ArchMaterials m, Material banner, bool orthodox, bool large, System.Random rng, float rx, float rz)
         {
             BuildOrganicFortressWalls(p, rx, rz, large ? 3.2f : 2.8f, 12, orthodox ? m.byzWall : m.stoneDark, m.stoneDark, !orthodox, rng.Next(), m.wood);
-            FetihMedievalKit.SpawnWatchtower(p, new Vector3(-2.8f, 0f, -1.6f), 25f, 0.44f);
+            FetihMedievalKit.SpawnWatchtower(p, new Vector3(-2.8f, 0f, -1.6f), 25f, 1.15f);
             FetihMedievalKit.SpawnModularFortKeep(p, new Vector3(3.2f, 0f, 1.8f), 110f, 0.72f);
             ScatterUrbanDistrict(p, large ? 52 : 38, rx - 1.4f, rz - 1.2f, m, rng, new[] { new Vector3(-2.8f, 0, -1.6f), new Vector3(3.2f, 0, 1.8f) }, 4.2f);
-            AddWavingBanner(p, new Vector3(-2.8f, 5.8f, -1.6f), 6.4f, 1.22f, banner, m.gold);
+            AddWavingBanner(p, new Vector3(-2.8f, 6.2f, -1.6f), 6.4f, 1.22f, banner, m.gold);
         }
 
         public static GameObject CreateRuralLandmark(RuralLandmark lm, ArchMaterials m)
@@ -1158,21 +1155,24 @@ namespace Fetih.EditorTools
             go.transform.localScale = Vector3.one * 0.85f;
             FetihMedievalKit.EnsureReady();
 
+            // Bölgesel medeniyete göre otantik kırsal köy mimarisi!
+            CivStyle villageCiv = lm.lon > 39.6f && lm.lat < 38.4f ? CivStyle.Basalt
+                : (lm.lon > 31.2f ? CivStyle.Anatolian
+                : (lm.lat < 39.2f && lm.lon < 29.0f ? CivStyle.Aegean : CivStyle.Ottoman));
+
             if (lm.kind == VillageKind.Caravanserai)
             {
-                AddPart(PrimitiveType.Cube, "WallN", go.transform, new Vector3(0, 0.7f,  3.8f), new Vector3(8.0f, 2.6f, 0.75f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "WallS", go.transform, new Vector3(0, 0.7f, -3.8f), new Vector3(8.0f, 2.6f, 0.75f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "WallE", go.transform, new Vector3( 3.8f, 0.7f, 0), new Vector3(0.75f, 2.6f, 7.6f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "WallW", go.transform, new Vector3(-3.8f, 0.7f, 0), new Vector3(0.75f, 2.6f, 7.6f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "TacKapi", go.transform, new Vector3(0, 1.5f, -4.2f), new Vector3(2.2f, 3.8f, 1.2f), m.ashlar);
-                FetihMedievalKit.SpawnInnBuilding(go.transform, new Vector3(0f, 0f, 0.8f), 0f, 0.36f);
-                FetihMedievalKit.SpawnStreetProps(go.transform, new Vector3(-2.2f, 0f, -5.6f), 32f, rng);
-                FetihMedievalKit.SpawnStreetProps(go.transform, new Vector3( 2.4f, 0f, -5.2f), -18f, rng);
+                AddPart(PrimitiveType.Cube, "WallN", go.transform, new Vector3(0, 0.7f,  3.8f), new Vector3(8.0f, 3.8f, 0.75f), m.seljukStone);
+                AddPart(PrimitiveType.Cube, "WallS", go.transform, new Vector3(0, 0.7f, -3.8f), new Vector3(8.0f, 3.8f, 0.75f), m.seljukStone);
+                AddPart(PrimitiveType.Cube, "WallE", go.transform, new Vector3( 3.8f, 0.7f, 0), new Vector3(0.75f, 3.8f, 7.6f), m.seljukStone);
+                AddPart(PrimitiveType.Cube, "WallW", go.transform, new Vector3(-3.8f, 0.7f, 0), new Vector3(0.75f, 3.8f, 7.6f), m.seljukStone);
+                AddPart(PrimitiveType.Cube, "TacKapi", go.transform, new Vector3(0, 1.5f, -4.2f), new Vector3(2.2f, 4.4f, 1.2f), m.ashlar);
+                FetihMedievalKit.SpawnCivHouse(go.transform, new Vector3(0f, 0f, 0.8f), 0f, CivStyle.Anatolian, false, rng);
             }
             else if (lm.kind == VillageKind.PassFort)
             {
-                BuildOrganicFortressWalls(go.transform, 5.2f, 4.5f, 2.5f, 6, m.stoneDark, m.seljukStone, true, lm.name.GetHashCode(), m.wood);
-                FetihMedievalKit.SpawnWatchtower(go.transform, Vector3.zero, 15f, 0.42f);
+                BuildOrganicFortressWalls(go.transform, 5.2f, 4.5f, 2.5f, 6, m.stoneDark, m.seljukStone, false, lm.name.GetHashCode(), m.wood);
+                FetihMedievalKit.SpawnWatchtower(go.transform, Vector3.zero, 15f, 1.15f, villageCiv == CivStyle.Basalt);
                 FetihMedievalKit.SpawnModularFortKeep(go.transform, new Vector3(2.2f, 0f, -1.2f), 45f, 0.48f);
             }
             else
@@ -1181,15 +1181,13 @@ namespace Fetih.EditorTools
                 {
                     float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
                     float d = 2.0f + (float)rng.NextDouble() * 5.2f;
-                    FetihMedievalKit.SpawnStudioHouse(go.transform, new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d),
-                        (float)(rng.NextDouble() * 360.0), true, i % 3, rng);
+                    FetihMedievalKit.SpawnCivHouse(go.transform, new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d),
+                        (float)(rng.NextDouble() * 360.0), villageCiv, true, rng);
                 }
-                FetihMedievalKit.SpawnStreetProps(go.transform, new Vector3(2.5f, 0f, 2.0f), 45f, rng);
-                FetihMedievalKit.SpawnStreetProps(go.transform, new Vector3(-2.8f, 0f, -1.8f), 120f, rng);
                 if (lm.kind == VillageKind.WindmillVillage)
                 {
-                    AddCone(go, "MillTower", m.marble, 0.95f, 1.25f, 4.8f, 10, new Vector3(0, 1.8f, 0));
-                    FetihMedievalKit.SpawnTowerRoofCap(go.transform, new Vector3(0, 4.2f, 0), 1.15f);
+                    AddCone(go, "MillTower", m.marble, 0.95f, 1.25f, 5.6f, 10, new Vector3(0, 1.4f, 0));
+                    AddCone(go, "MillCap",   m.wood,   0.04f, 1.12f, 1.2f, 10, new Vector3(0, 4.7f, 0));
                     var b1 = AddPart(PrimitiveType.Cube, "Sail1", go.transform, new Vector3(0, 3.6f, 1.15f), new Vector3(4.6f, 0.38f, 0.08f), m.sail);
                     var b2 = AddPart(PrimitiveType.Cube, "Sail2", go.transform, new Vector3(0, 3.6f, 1.15f), new Vector3(0.38f, 4.6f, 0.08f), m.sail);
                     b1.transform.localRotation = Quaternion.Euler(0, 0, 24f);

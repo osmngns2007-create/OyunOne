@@ -6,451 +6,545 @@ using UnityEngine.Rendering;
 
 namespace Fetih.EditorTools
 {
+    public enum CivStyle
+    {
+        Ottoman,    // Edirne, Bursa, İznik, Rumeli, Candar — shallow 4-sided hipped clay roofs, whitewashed cumba + payanda brackets + kafes shutters
+        Anatolian,  // Konya, Kayseri, Mardin, Erzurum, Van, Halep, Adana, Maraş — flat terraced sandstone roofs, eyvan arches, hezen beams, stone domes
+        Basalt,     // Diyarbakır (Amid) — volcanic black basalt flat-roofed courtyard houses + eyvan arches + basalt domes
+        Byzantine,  // Konstantiniyye, Trabzon, Mistra, Niş, Novo Brdo — opus mixtum red-brick & stone, arched ground loggias, low Mediterranean roofs
+        Aegean,     // Atina, Midilli, İzmir, Antalya, Alanya — sun-bleached whitewashed lime stone houses, flat terraces, indigo-slate shutters
+        Crusader,   // Galata, Rodos, Kandiye, Lefkoşa, Eğriboz, Akçahisar — tall Genoese/Venetian/Crusader ashlar palazzi, crenellated stone towers
+    }
+
     /// <summary>
-    /// 100% Free CC0 Studio 3D Medieval Architecture Kit (Quaternius Medieval Village MegaKit PBR + Poly Haven modular_fort_01):
-    /// - Assembles 24 real studio-modeled PBR OBJ pieces (stone/plaster/half-timber walls, arched doors & windows,
-    ///   balconies, dormers, 3D round-tile pitched roofs, conical tower spire, chimneys, wagons, crates, fences)
-    ///   into 5 single-mesh GPU-instanced medieval building prefabs with full PBR BaseColor + Normal maps!
+    /// 5 Farklı Tarihî 1432 Medeniyeti için Gerçekçi 2K CC0 PBR Mimari Bina Üreticisi:
+    /// - Her medeniyet kendine özgü silüete, çatı formuna (alçak Osmanlı kırma çatı, düz damlı Doğu Anadolu/Selçuklu eyvan,
+    ///   tuğla kemerli Bizans loggia, beyaz badanalı Ege teras, mazgallı Venedik/Ceneviz palazzo) ve 2K Poly Haven PBR normal haritasına sahiptir!
+    /// - Her bina tek mesh + GPU Instanced olarak pişirilir (yüksek FPS + derin -2.4m taş temel = yamaçta sıfır havada kalma!).
     /// </summary>
     public static class FetihMedievalKit
     {
-        private const string KitDir    = "Assets/Models/MedievalKit";
-        private const string TexDir    = "Assets/Models/MedievalKit/Textures";
-        private const string PrefabDir = "Assets/Generated/Prefabs/MedievalKit";
-        private const string MeshDir   = "Assets/Generated/Meshes/MedievalKit";
+        private const string PrefabDir = "Assets/Generated/Prefabs/CivArch";
+        private const string MeshDir   = "Assets/Generated/Meshes/CivArch";
 
         private static bool _ready;
-        private static Dictionary<string, Material> _mats;
-        private static Material[] _roofVariants;
-        private static GameObject _prefabCottage;
-        private static GameObject _prefabTownhouse;
-        private static GameObject _prefabManor;
-        private static GameObject _prefabInn;
-        private static GameObject _prefabWatchtower;
-        private static GameObject _prefabTowerRoof;
-        private static GameObject _prefabWagon;
-        private static GameObject _prefabCrate;
-        private static GameObject _prefabFence;
+        private static Dictionary<CivStyle, GameObject[]> _urbanPrefabs;
+        private static Dictionary<CivStyle, GameObject[]> _suburbPrefabs;
+        private static GameObject _watchtowerStone;
+        private static GameObject _watchtowerBasalt;
+
+        // Shared 2K CC0 Poly Haven PBR Materials
+        private static Material _mAshlar, _mSandstone, _mLimestoneWarm, _mBasalt, _mByzBrick;
+        private static Material _mWhitewash, _mPlasterWarm, _mEarthRoof, _mTimberDark, _mTimberWarm;
+        private static Material _mShutterDark, _mShutterAegean, _mWindowRecess;
+        private static Material _mRoofOttoman, _mRoofDarkTile, _mRoofByzTile, _mRoofOchreTile, _mLeadDome;
+
+        public static CivStyle ResolveCivStyle(string archStyle, string factionId, string cityId)
+        {
+            if (cityId == "diyarbakir" || archStyle == "basalt") return CivStyle.Basalt;
+            if (cityId == "izmir" || cityId == "antalya" || cityId == "alanya" || archStyle == "aegean") return CivStyle.Aegean;
+            if (archStyle == "crusader" || factionId == "venedik" || factionId == "ceneviz" || factionId == "rodos" || factionId == "kibris")
+                return CivStyle.Crusader;
+            if (archStyle == "byzantine" || factionId == "bizans" || factionId == "trabzon" || factionId == "sirp")
+                return CivStyle.Byzantine;
+            if (archStyle == "seljuk" || factionId == "akkoyunlu" || factionId == "karaman" || factionId == "karakoyunlu" ||
+                factionId == "dulkadir" || factionId == "ramazan" || factionId == "memluk")
+                return CivStyle.Anatolian;
+            return CivStyle.Ottoman;
+        }
 
         public static void ConfigureTextures()
         {
-            if (Directory.Exists(TexDir))
+            foreach (var name in new[] { "arch_sandstone", "arch_whitewash", "arch_timber" })
             {
-                foreach (var f in Directory.GetFiles(TexDir, "*.png"))
-                {
-                    string p = f.Replace('\\', '/');
-                    if (AssetImporter.GetAtPath(p) is not TextureImporter ti) continue;
-                    bool isNorm = p.Contains("Normal");
-                    ti.textureType = isNorm ? TextureImporterType.NormalMap : TextureImporterType.Default;
-                    ti.sRGBTexture = !isNorm;
-                    ti.maxTextureSize = 1024;
-                    ti.anisoLevel = 16;
-                    ti.textureCompression = TextureImporterCompression.CompressedHQ;
-                    ti.SaveAndReimport();
-                }
+                SetImport($"Assets/Textures/Arch/{name}.jpg",        TextureImporterType.Default,   true,  1024);
+                SetImport($"Assets/Textures/Arch/{name}_normal.png", TextureImporterType.NormalMap, false, 1024);
             }
-            if (Directory.Exists(KitDir))
-            {
-                foreach (var f in Directory.GetFiles(KitDir, "*.obj"))
-                {
-                    string p = f.Replace('\\', '/');
-                    if (AssetImporter.GetAtPath(p) is not ModelImporter mi) continue;
-                    mi.isReadable = true;
-                    mi.importNormals = ModelImporterNormals.Import;
-                    mi.importTangents = ModelImporterTangents.CalculateMikk;
-                    mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
-                    mi.SaveAndReimport();
-                }
-            }
+        }
+
+        private static void SetImport(string path, TextureImporterType type, bool srgb, int size)
+        {
+            if (AssetImporter.GetAtPath(path) is not TextureImporter ti) return;
+            ti.textureType = type;
+            ti.sRGBTexture = srgb;
+            ti.wrapMode = TextureWrapMode.Repeat;
+            ti.maxTextureSize = size;
+            ti.anisoLevel = 16;
+            ti.textureCompression = TextureImporterCompression.CompressedHQ;
+            ti.SaveAndReimport();
         }
 
         public static void EnsureReady()
         {
-            if (_ready && _prefabTownhouse != null) return;
+            if (_ready && _urbanPrefabs != null) return;
             Directory.CreateDirectory(PrefabDir);
             Directory.CreateDirectory(MeshDir);
 
-            // Build full PBR URP Lit materials using Quaternius CC0 BaseColor + Normal maps (weathered historical Mediterranean tones!)
-            Texture2D LoadT(string n) => AssetDatabase.LoadAssetAtPath<Texture2D>($"{TexDir}/{n}");
+            Texture2D T(string p) => AssetDatabase.LoadAssetAtPath<Texture2D>(p);
 
-            Material MakeKitMat(string name, Color tint, float smooth, float metal, string diff, string norm, float bump = 1.15f)
+            var ashlarT = T("Assets/Textures/Arch/arch_ashlar.jpg");
+            var ashlarN = T("Assets/Textures/Arch/arch_ashlar_normal.png");
+            var sandT   = T("Assets/Textures/Arch/arch_sandstone.jpg")   ?? ashlarT;
+            var sandN   = T("Assets/Textures/Arch/arch_sandstone_normal.png") ?? ashlarN;
+            var byzT    = T("Assets/Textures/Arch/arch_byz_wall.jpg");
+            var byzN    = T("Assets/Textures/Arch/arch_byz_wall_normal.png");
+            var whiteT  = T("Assets/Textures/Arch/arch_whitewash.jpg")   ?? T("Assets/Textures/Arch/arch_plaster.jpg");
+            var whiteN  = T("Assets/Textures/Arch/arch_whitewash_normal.png") ?? T("Assets/Textures/Arch/arch_plaster_normal.png");
+            var plastT  = T("Assets/Textures/Arch/arch_plaster.jpg");
+            var plastN  = T("Assets/Textures/Arch/arch_plaster_normal.png");
+            var roofT   = T("Assets/Textures/Arch/arch_roof.jpg");
+            var roofN   = T("Assets/Textures/Arch/arch_roof_normal.png");
+            var timbT   = T("Assets/Textures/Arch/arch_timber.jpg")      ?? T("Assets/Textures/Arch/tree_bark.jpg");
+            var timbN   = T("Assets/Textures/Arch/arch_timber_normal.png") ?? T("Assets/Textures/Arch/tree_bark_normal.png");
+            var earthT  = T("Assets/Textures/Terrain/steppe_albedo.jpg") ?? plastT;
+            var earthN  = T("Assets/Textures/Terrain/steppe_normal.png") ?? plastN;
+
+            _mAshlar        = FetihMeshGen.MakeMat("Civ_Ashlar",        new Color(0.84f, 0.80f, 0.72f), 0.08f, 0f, ashlarT, new Vector2(1.4f, 1.4f), null, ashlarN, 1.30f);
+            _mSandstone     = FetihMeshGen.MakeMat("Civ_Sandstone",     new Color(0.86f, 0.75f, 0.58f), 0.08f, 0f, sandT,   new Vector2(1.4f, 1.4f), null, sandN,   1.35f);
+            _mLimestoneWarm = FetihMeshGen.MakeMat("Civ_LimestoneWarm", new Color(0.82f, 0.77f, 0.67f), 0.09f, 0f, sandT,   new Vector2(1.5f, 1.5f), null, sandN,   1.25f);
+            _mBasalt        = FetihMeshGen.MakeMat("Civ_Basalt",        new Color(0.30f, 0.29f, 0.29f), 0.10f, 0f, ashlarT, new Vector2(1.6f, 1.6f), null, ashlarN, 1.45f);
+            _mByzBrick      = FetihMeshGen.MakeMat("Civ_ByzBrick",      new Color(0.86f, 0.74f, 0.66f), 0.08f, 0f, byzT,    new Vector2(1.6f, 1.4f), null, byzN,    1.30f);
+            _mWhitewash     = FetihMeshGen.MakeMat("Civ_Whitewash",     new Color(0.93f, 0.91f, 0.86f), 0.06f, 0f, whiteT,  new Vector2(1.4f, 1.4f), null, whiteN,  0.90f);
+            _mPlasterWarm   = FetihMeshGen.MakeMat("Civ_PlasterWarm",   new Color(0.84f, 0.77f, 0.65f), 0.06f, 0f, plastT,  new Vector2(1.4f, 1.4f), null, plastN,  0.95f);
+            _mEarthRoof     = FetihMeshGen.MakeMat("Civ_EarthRoof",     new Color(0.68f, 0.60f, 0.47f), 0.05f, 0f, earthT,  new Vector2(1.8f, 1.8f), null, earthN,  1.05f);
+            _mTimberDark    = FetihMeshGen.MakeMat("Civ_TimberDark",    new Color(0.38f, 0.28f, 0.20f), 0.09f, 0f, timbT,   new Vector2(1.2f, 1.2f), null, timbN,   1.15f);
+            _mTimberWarm    = FetihMeshGen.MakeMat("Civ_TimberWarm",    new Color(0.52f, 0.39f, 0.27f), 0.09f, 0f, timbT,   new Vector2(1.2f, 1.2f), null, timbN,   1.10f);
+            _mShutterDark   = FetihMeshGen.MakeMat("Civ_ShutterDark",   new Color(0.28f, 0.21f, 0.15f), 0.08f, 0f, timbT,   new Vector2(1f, 1f),     null, timbN,   0.95f);
+            _mShutterAegean = FetihMeshGen.MakeMat("Civ_ShutterAegean", new Color(0.24f, 0.38f, 0.48f), 0.10f, 0f, timbT,   new Vector2(1f, 1f),     null, timbN,   0.85f);
+            _mWindowRecess  = FetihMeshGen.MakeMat("Civ_WindowRecess",  new Color(0.14f, 0.11f, 0.09f), 0.32f, 0.10f);
+            _mRoofOttoman   = FetihMeshGen.MakeMat("Civ_RoofOttoman",   new Color(0.62f, 0.42f, 0.32f), 0.09f, 0f, roofT,   new Vector2(1.5f, 1.5f), null, roofN,   1.35f);
+            _mRoofDarkTile  = FetihMeshGen.MakeMat("Civ_RoofDarkTile",  new Color(0.46f, 0.35f, 0.29f), 0.08f, 0f, roofT,   new Vector2(1.5f, 1.5f), null, roofN,   1.35f);
+            _mRoofByzTile   = FetihMeshGen.MakeMat("Civ_RoofByzTile",   new Color(0.58f, 0.40f, 0.30f), 0.09f, 0f, roofT,   new Vector2(1.6f, 1.6f), null, roofN,   1.35f);
+            _mRoofOchreTile = FetihMeshGen.MakeMat("Civ_RoofOchreTile", new Color(0.64f, 0.50f, 0.36f), 0.09f, 0f, roofT,   new Vector2(1.5f, 1.5f), null, roofN,   1.30f);
+            _mLeadDome      = FetihMeshGen.MakeMat("Civ_LeadDome",      new Color(0.40f, 0.45f, 0.49f), 0.22f, 0.20f);
+
+            // Build all 5 distinct historical civilization suites!
+            var ottKonak   = BuildOttomanKonak("Civ_Ottoman_Konak",     _mAshlar, _mWhitewash, _mRoofOttoman,  1.25f, 1.05f);
+            var ottCumba   = BuildOttomanKonak("Civ_Ottoman_Cumba",     _mAshlar, _mPlasterWarm, _mRoofDarkTile, 0.96f, 1.15f);
+            var ottCottage = BuildOttomanCottage("Civ_Ottoman_Cottage", _mAshlar, _mWhitewash, _mRoofOttoman);
+
+            var anaEyvan   = BuildAnatolianEyvan("Civ_Anatolian_Eyvan",     _mSandstone, _mEarthRoof, _mTimberDark, false);
+            var anaTerrace = BuildAnatolianTerrace("Civ_Anatolian_Terrace", _mLimestoneWarm, _mEarthRoof, _mTimberDark);
+            var anaDomed   = BuildAnatolianEyvan("Civ_Anatolian_Domed",     _mSandstone, _mEarthRoof, _mTimberDark, true);
+
+            var basEyvan   = BuildAnatolianEyvan("Civ_Basalt_Eyvan",     _mBasalt, _mEarthRoof, _mTimberDark, false);
+            var basTerrace = BuildAnatolianTerrace("Civ_Basalt_Terrace", _mBasalt, _mEarthRoof, _mTimberDark);
+            var basDomed   = BuildAnatolianEyvan("Civ_Basalt_Domed",     _mBasalt, _mEarthRoof, _mTimberDark, true);
+
+            var byzLoggia  = BuildByzantineLoggia("Civ_Byzantine_Loggia", _mByzBrick, _mAshlar, _mRoofByzTile);
+            var byzTower   = BuildByzantineTower("Civ_Byzantine_Tower",   _mByzBrick, _mPlasterWarm, _mRoofDarkTile);
+
+            var aegWhite   = BuildAegeanHouse("Civ_Aegean_White",  _mWhitewash, _mAshlar, _mShutterAegean, false);
+            var aegVilla   = BuildAegeanHouse("Civ_Aegean_Villa",  _mWhitewash, _mAshlar, _mShutterAegean, true);
+
+            var cruPalazzo = BuildCrusaderPalazzo("Civ_Crusader_Palazzo", _mLimestoneWarm, _mAshlar, _mRoofOchreTile, false);
+            var cruTower   = BuildCrusaderPalazzo("Civ_Crusader_Tower",   _mAshlar, _mLimestoneWarm, _mRoofDarkTile, true);
+
+            _watchtowerStone  = BuildStoneWatchtower("Civ_Watchtower_Stone",  _mAshlar,  _mTimberDark, _mLeadDome);
+            _watchtowerBasalt = BuildStoneWatchtower("Civ_Watchtower_Basalt", _mBasalt,  _mTimberDark, _mLeadDome);
+
+            _urbanPrefabs = new Dictionary<CivStyle, GameObject[]>
             {
-                var d = diff != null ? LoadT(diff) : null;
-                var n = norm != null ? LoadT(norm) : null;
-                return FetihMeshGen.MakeMat($"MK_{name}", tint, smooth, metal, d, null, null, n, bump);
-            }
-
-            var mPlaster     = MakeKitMat("Plaster",     new Color(0.86f, 0.82f, 0.74f), 0.06f, 0f, "T_Plaster_BaseColor.png",      "T_Plaster_Normal.png",      0.95f);
-            var mUnevenBrick = MakeKitMat("UnevenBrick", new Color(0.84f, 0.80f, 0.73f), 0.08f, 0f, "T_UnevenBrick_BaseColor.png",  "T_UnevenBrick_Normal.png",  1.25f);
-            var mBrick       = MakeKitMat("Brick",       new Color(0.80f, 0.68f, 0.58f), 0.08f, 0f, "T_Brick_BaseColor.png",        "T_Brick_Normal.png",        1.20f);
-            var mWood        = MakeKitMat("WoodTrim",    new Color(0.76f, 0.68f, 0.58f), 0.10f, 0f, "T_WoodTrim_BaseColor.png",     "T_WoodTrim_Normal.png",     1.10f);
-            var mRock        = MakeKitMat("RockTrim",    new Color(0.82f, 0.79f, 0.74f), 0.08f, 0f, "T_RockTrim_BaseColor.png",     "T_RockTrim_Normal.png",     1.20f);
-            var mMetal       = MakeKitMat("Metal",       new Color(0.42f, 0.44f, 0.46f), 0.48f, 0.75f, "T_MetalOrnaments_BaseColor.png", null, 1.0f);
-            var mGlass       = FetihMeshGen.MakeMat("MK_WindowGlass", new Color(0.32f, 0.25f, 0.16f), 0.72f, 0.22f);
-
-            // 3 natural weathered medieval roof variants (aged terracotta, dark weathered clay, Anatolian stone-slate)
-            var mRoofTerra   = MakeKitMat("RoofTerra",   new Color(0.74f, 0.56f, 0.46f), 0.09f, 0f, "T_RoundTiles_BaseColor.png",   "T_RoundTiles_Normal.png",   1.30f);
-            var mRoofDark    = MakeKitMat("RoofDark",    new Color(0.54f, 0.43f, 0.37f), 0.08f, 0f, "T_RoundTiles_BaseColor.png",   "T_RoundTiles_Normal.png",   1.30f);
-            var mRoofSlate   = MakeKitMat("RoofSlate",   new Color(0.58f, 0.57f, 0.53f), 0.10f, 0f, "T_RoundTiles_BaseColor.png",   "T_RoundTiles_Normal.png",   1.20f);
-            _roofVariants = new[] { mRoofTerra, mRoofDark, mRoofSlate };
-
-            _mats = new Dictionary<string, Material>
-            {
-                ["MI_Plaster"]       = mPlaster,
-                ["MI_UnevenBrick"]   = mUnevenBrick,
-                ["MI_Brick"]         = mBrick,
-                ["MI_WoodTrim"]      = mWood,
-                ["MI_WoodTrim_Wear"] = mWood,
-                ["MI_RockTrim"]      = mRock,
-                ["MI_MetalOrnaments"]= mMetal,
-                ["MI_WindowGlass"]   = mGlass,
-                ["MI_RoundTiles"]    = mRoofTerra,
+                [CivStyle.Ottoman]   = new[] { ottKonak, ottCumba, ottCottage },
+                [CivStyle.Anatolian] = new[] { anaEyvan, anaTerrace, anaDomed },
+                [CivStyle.Basalt]    = new[] { basEyvan, basTerrace, basDomed },
+                [CivStyle.Byzantine] = new[] { byzLoggia, byzTower },
+                [CivStyle.Aegean]    = new[] { aegWhite, aegVilla },
+                [CivStyle.Crusader]  = new[] { cruPalazzo, cruTower },
             };
-
-            // Bake all 5 studio 3D medieval building prefabs + tower roof cap + street props!
-            _prefabCottage    = BuildCottagePrefab();
-            _prefabTownhouse  = BuildTownhousePrefab();
-            _prefabManor      = BuildManorPrefab();
-            _prefabInn        = BuildInnPrefab();
-            _prefabWatchtower = BuildWatchtowerPrefab();
-            _prefabTowerRoof  = BuildSingleObjPrefab("MedievalKit_TowerRoof", "Roof_Tower_RoundTiles");
-            _prefabWagon      = BuildSingleObjPrefab("MedievalKit_Wagon",     "Prop_Wagon");
-            _prefabCrate      = BuildSingleObjPrefab("MedievalKit_Crate",     "Prop_Crate");
-            _prefabFence      = BuildSingleObjPrefab("MedievalKit_Fence",     "Prop_WoodenFence_Single");
+            _suburbPrefabs = new Dictionary<CivStyle, GameObject[]>
+            {
+                [CivStyle.Ottoman]   = new[] { ottCottage, ottCumba },
+                [CivStyle.Anatolian] = new[] { anaTerrace, anaEyvan, anaDomed },
+                [CivStyle.Basalt]    = new[] { basTerrace, basEyvan },
+                [CivStyle.Byzantine] = new[] { byzLoggia, aegVilla },
+                [CivStyle.Aegean]    = new[] { aegWhite, aegVilla },
+                [CivStyle.Crusader]  = new[] { cruPalazzo, aegVilla },
+            };
             _ready = true;
         }
 
-        private struct PiecePlacement
+        // ============================================================
+        //  MESH BUILDER HELPER (Outward-Verified, Multi-Material PBR!)
+        // ============================================================
+        private class ArchMeshBuilder
         {
-            public string objName;
-            public Vector3 pos;
-            public Vector3 euler;
-            public Vector3 scale;
-            public PiecePlacement(string n, Vector3 p, Vector3 e, Vector3? s = null)
-            { objName = n; pos = p; euler = e; scale = s ?? Vector3.one; }
-        }
+            private readonly Dictionary<Material, (List<Vector3> v, List<Vector2> uv, List<int> t)> _b = new();
 
-        // ---- 1) 1-Story Stone & Plaster Cottage (4x4m) ----
-        private static GameObject BuildCottagePrefab()
-        {
-            var list = new List<PiecePlacement>
+            private (List<Vector3> v, List<Vector2> uv, List<int> t) Get(Material m)
             {
-                // North (+Z=2) facade: round arched door + wide arched window
-                new("Wall_UnevenBrick_Door_Round",       new(-1, 0,  2), new(0,   0, 0)),
-                new("Door_1_Round",                      new(-1.5f,0,2), new(0,   0, 0)),
-                new("Wall_UnevenBrick_Window_Wide_Round",new( 1, 0,  2), new(0,   0, 0)),
-                new("Window_Wide_Round1",                new( 1, 0,  2), new(0,   0, 0)),
-                // South (-Z=-2)
-                new("Wall_UnevenBrick_Straight",         new(-1, 0, -2), new(0, 180, 0)),
-                new("Wall_UnevenBrick_Window_Thin_Round",new( 1, 0, -2), new(0, 180, 0)),
-                new("Window_Thin_Round1",                new( 1, 0, -2), new(0, 180, 0)),
-                // East (+X=2) & West (-X=-2)
-                new("Wall_UnevenBrick_Window_Wide_Round",new( 2, 0, -1), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2, 0, -1), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Straight",         new( 2, 0,  1), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-2, 0, -1), new(0, -90, 0)),
-                new("Wall_UnevenBrick_Window_Thin_Round",new(-2, 0,  1), new(0, -90, 0)),
-                new("Window_Thin_Round1",                new(-2, 0,  1), new(0, -90, 0)),
-                // Corner stone quoins
-                new("Corner_Exterior_Brick", new( 2, 0,  2), new(0,   0, 0)),
-                new("Corner_Exterior_Brick", new(-2, 0,  2), new(0, -90, 0)),
-                new("Corner_Exterior_Brick", new( 2, 0, -2), new(0,  90, 0)),
-                new("Corner_Exterior_Brick", new(-2, 0, -2), new(0, 180, 0)),
-                // Gables + 3D Round-Tile Roof + Chimney!
-                new("Roof_Front_Brick4",     new(0, 3.05f,  2), new(0,   0, 0)),
-                new("Roof_Front_Brick4",     new(0, 3.05f, -2), new(0, 180, 0)),
-                new("Roof_RoundTiles_4x4",   new(0, 3.05f,  0), new(0,   0, 0)),
-                new("Prop_Chimney",          new(1.1f, 4.15f, -0.7f), new(0, 0, 0)),
-            };
-            return BakeCombinedPrefab("MedievalKit_Cottage", list, 4.15f, 4.15f);
-        }
-
-        // ---- 2) 2-Story Half-Timbered Ottoman/Medieval Cumba Townhouse (4x4m) ----
-        private static GameObject BuildTownhousePrefab()
-        {
-            var list = new List<PiecePlacement>
-            {
-                // Ground Floor (Stone UnevenBrick)
-                new("Wall_UnevenBrick_Door_Round",       new(-1, 0,  2), new(0,   0, 0)),
-                new("Door_1_Round",                      new(-1.5f,0,2), new(0,   0, 0)),
-                new("Wall_UnevenBrick_Window_Thin_Round",new( 1, 0,  2), new(0,   0, 0)),
-                new("Window_Thin_Round1",                new( 1, 0,  2), new(0,   0, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-1, 0, -2), new(0, 180, 0)),
-                new("Wall_UnevenBrick_Straight",         new( 1, 0, -2), new(0, 180, 0)),
-                new("Wall_UnevenBrick_Straight",         new( 2, 0, -1), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Window_Thin_Round",new( 2, 0,  1), new(0,  90, 0)),
-                new("Window_Thin_Round1",                new( 2, 0,  1), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-2, 0, -1), new(0, -90, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-2, 0,  1), new(0, -90, 0)),
-                // Upper Floor (Half-Timbered Plaster Cumba + Wooden Balcony!)
-                new("Wall_Plaster_Window_Wide_Round",    new(-1, 3.0f,  2.10f), new(0,   0, 0)),
-                new("Window_Wide_Round1",                new(-1, 3.0f,  2.10f), new(0,   0, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 1, 3.0f,  2.10f), new(0,   0, 0)),
-                new("Balcony_Simple_Straight",           new(-1, 3.0f,  2.05f), new(0,   0, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-1, 3.0f, -2.10f), new(0, 180, 0)),
-                new("Wall_Plaster_Window_Thin_Round",    new( 1, 3.0f, -2.10f), new(0, 180, 0)),
-                new("Window_Thin_Round1",                new( 1, 3.0f, -2.10f), new(0, 180, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 2.10f, 3.0f, -1), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2.10f, 3.0f, -1), new(0,  90, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 2.10f, 3.0f,  1), new(0,  90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2.10f, 3.0f, -1), new(0, -90, 0)),
-                new("Wall_Plaster_Window_Thin_Round",    new(-2.10f, 3.0f,  1), new(0, -90, 0)),
-                new("Window_Thin_Round1",                new(-2.10f, 3.0f,  1), new(0, -90, 0)),
-                // Timber corner posts
-                new("Corner_Exterior_Wood", new( 2.1f, 3.0f,  2.1f), new(0, 0, 0)),
-                new("Corner_Exterior_Wood", new(-2.1f, 3.0f,  2.1f), new(0, 0, 0)),
-                new("Corner_Exterior_Wood", new( 2.1f, 3.0f, -2.1f), new(0, 0, 0)),
-                new("Corner_Exterior_Wood", new(-2.1f, 3.0f, -2.1f), new(0, 0, 0)),
-                // Gables + 3D Round-Tile Roof + Chimney
-                new("Roof_Front_Brick4",    new(0, 6.02f,  2.05f), new(0,   0, 0)),
-                new("Roof_Front_Brick4",    new(0, 6.02f, -2.05f), new(0, 180, 0)),
-                new("Roof_RoundTiles_4x4",  new(0, 6.02f,  0),     new(0,   0, 0), new Vector3(1.06f, 1.0f, 1.06f)),
-                new("Prop_Chimney",         new(-1.15f, 7.10f, 0.55f), new(0, 90, 0)),
-            };
-            return BakeCombinedPrefab("MedievalKit_Townhouse", list, 4.15f, 4.15f);
-        }
-
-        // ---- 3) 2-Story Grand Merchant Manor / Konak (4x6m with Dormer & Balcony!) ----
-        private static GameObject BuildManorPrefab()
-        {
-            var list = new List<PiecePlacement>
-            {
-                // Ground Floor (4x6m: N/S at z=±3, E/W at x=±2 with z=-2,0,+2)
-                new("Wall_UnevenBrick_Door_Round",       new(-1, 0,  3), new(0,   0, 0)),
-                new("Door_1_Round",                      new(-1.5f,0,3), new(0,   0, 0)),
-                new("Wall_UnevenBrick_Window_Wide_Round",new( 1, 0,  3), new(0,   0, 0)),
-                new("Window_Wide_Round1",                new( 1, 0,  3), new(0,   0, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-1, 0, -3), new(0, 180, 0)),
-                new("Wall_UnevenBrick_Window_Thin_Round",new( 1, 0, -3), new(0, 180, 0)),
-                new("Window_Thin_Round1",                new( 1, 0, -3), new(0, 180, 0)),
-                new("Wall_UnevenBrick_Straight",         new( 2, 0, -2), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Window_Wide_Round",new( 2, 0,  0), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2, 0,  0), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Straight",         new( 2, 0,  2), new(0,  90, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-2, 0, -2), new(0, -90, 0)),
-                new("Wall_UnevenBrick_Window_Wide_Round",new(-2, 0,  0), new(0, -90, 0)),
-                new("Window_Wide_Round1",                new(-2, 0,  0), new(0, -90, 0)),
-                new("Wall_UnevenBrick_Straight",         new(-2, 0,  2), new(0, -90, 0)),
-                // Upper Floor (Half-Timbered Plaster)
-                new("Wall_Plaster_Window_Wide_Round",    new(-1, 3.0f,  3), new(0,   0, 0)),
-                new("Window_Wide_Round1",                new(-1, 3.0f,  3), new(0,   0, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 1, 3.0f,  3), new(0,   0, 0)),
-                new("Window_Wide_Round1",                new( 1, 3.0f,  3), new(0,   0, 0)),
-                new("Balcony_Simple_Straight",           new( 1, 3.0f,  3), new(0,   0, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-1, 3.0f, -3), new(0, 180, 0)),
-                new("Wall_Plaster_Window_Thin_Round",    new( 1, 3.0f, -3), new(0, 180, 0)),
-                new("Window_Thin_Round1",                new( 1, 3.0f, -3), new(0, 180, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 2, 3.0f, -2), new(0,  90, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 2, 3.0f,  0), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2, 3.0f,  0), new(0,  90, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 2, 3.0f,  2), new(0,  90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 3.0f, -2), new(0, -90, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new(-2, 3.0f,  0), new(0, -90, 0)),
-                new("Window_Wide_Round1",                new(-2, 3.0f,  0), new(0, -90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 3.0f,  2), new(0, -90, 0)),
-                // Gables + Long 4x6 Round-Tile Roof + Dormer Window + Chimney!
-                new("Roof_Front_Brick4",     new(0, 6.02f,  3), new(0,   0, 0)),
-                new("Roof_Front_Brick4",     new(0, 6.02f, -3), new(0, 180, 0)),
-                new("Roof_RoundTiles_4x6",   new(0, 6.02f,  0), new(0,   0, 0)),
-                new("Roof_Dormer_RoundTile", new(0.55f, 6.35f,  0), new(0, 0, 0)),
-                new("Prop_Chimney",          new(-1.1f, 7.15f, -1.6f), new(0, 0, 0)),
-            };
-            return BakeCombinedPrefab("MedievalKit_Manor", list, 4.15f, 6.15f);
-        }
-
-        // ---- 4) 2-Story Timber-Framed Inn / Han / Bazaar Hall (4x6m with Twin Balconies & Dormers!) ----
-        private static GameObject BuildInnPrefab()
-        {
-            var list = new List<PiecePlacement>
-            {
-                // Ground Floor
-                new("Wall_Plaster_Door_Round",           new(-1, 0,  3), new(0,   0, 0)),
-                new("Door_1_Round",                      new(-1.5f,0,3), new(0,   0, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 1, 0,  3), new(0,   0, 0)),
-                new("Window_Wide_Round1",                new( 1, 0,  3), new(0,   0, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-1, 0, -3), new(0, 180, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 1, 0, -3), new(0, 180, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 2, 0, -2), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2, 0, -2), new(0,  90, 0)),
-                new("Wall_Plaster_Door_Round",           new( 2, 0,  0), new(0,  90, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 2, 0,  2), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2, 0,  2), new(0,  90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 0, -2), new(0, -90, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new(-2, 0,  0), new(0, -90, 0)),
-                new("Window_Wide_Round1",                new(-2, 0,  0), new(0, -90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 0,  2), new(0, -90, 0)),
-                // Upper Floor
-                new("Wall_Plaster_WoodGrid",             new(-1, 3.0f,  3), new(0,   0, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 1, 3.0f,  3), new(0,   0, 0)),
-                new("Balcony_Simple_Straight",           new(-1, 3.0f,  3), new(0,   0, 0)),
-                new("Balcony_Simple_Straight",           new( 1, 3.0f,  3), new(0,   0, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-1, 3.0f, -3), new(0, 180, 0)),
-                new("Wall_Plaster_WoodGrid",             new( 1, 3.0f, -3), new(0, 180, 0)),
-                new("Wall_Plaster_Window_Thin_Round",    new( 2, 3.0f, -2), new(0,  90, 0)),
-                new("Window_Thin_Round1",                new( 2, 3.0f, -2), new(0,  90, 0)),
-                new("Wall_Plaster_Window_Wide_Round",    new( 2, 3.0f,  0), new(0,  90, 0)),
-                new("Window_Wide_Round1",                new( 2, 3.0f,  0), new(0,  90, 0)),
-                new("Wall_Plaster_Window_Thin_Round",    new( 2, 3.0f,  2), new(0,  90, 0)),
-                new("Window_Thin_Round1",                new( 2, 3.0f,  2), new(0,  90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 3.0f, -2), new(0, -90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 3.0f,  0), new(0, -90, 0)),
-                new("Wall_Plaster_WoodGrid",             new(-2, 3.0f,  2), new(0, -90, 0)),
-                // Roof + Twin Dormers + Chimney
-                new("Roof_Front_Brick4",     new(0, 6.02f,  3), new(0,   0, 0)),
-                new("Roof_Front_Brick4",     new(0, 6.02f, -3), new(0, 180, 0)),
-                new("Roof_RoundTiles_4x6",   new(0, 6.02f,  0), new(0,   0, 0)),
-                new("Roof_Dormer_RoundTile", new( 0.55f, 6.35f,  1.2f), new(0,   0, 0)),
-                new("Roof_Dormer_RoundTile", new(-0.55f, 6.35f, -1.2f), new(0, 180, 0)),
-                new("Prop_Chimney",          new(1.1f, 7.15f, -1.8f), new(0, 0, 0)),
-            };
-            return BakeCombinedPrefab("MedievalKit_Inn", list, 4.15f, 6.15f);
-        }
-
-        // ---- 5) Tall Stone Medieval Watchtower with Conical 3D Round-Tile Roof ----
-        private static GameObject BuildWatchtowerPrefab()
-        {
-            var list = new List<PiecePlacement>();
-            for (int story = 0; story < 3; story++)
-            {
-                float y = story * 3.0f;
-                string w = story == 2 ? "Wall_UnevenBrick_Window_Thin_Round" : "Wall_UnevenBrick_Straight";
-                list.Add(new(story == 0 ? "Wall_UnevenBrick_Door_Round" : w, new(-1, y,  2), new(0,   0, 0)));
-                list.Add(new(w, new( 1, y,  2), new(0,   0, 0)));
-                list.Add(new(w, new(-1, y, -2), new(0, 180, 0)));
-                list.Add(new(w, new( 1, y, -2), new(0, 180, 0)));
-                list.Add(new(w, new( 2, y, -1), new(0,  90, 0)));
-                list.Add(new(w, new( 2, y,  1), new(0,  90, 0)));
-                list.Add(new(w, new(-2, y, -1), new(0, -90, 0)));
-                list.Add(new(w, new(-2, y,  1), new(0, -90, 0)));
-                list.Add(new("Corner_Exterior_Brick", new( 2, y,  2), new(0,   0, 0)));
-                list.Add(new("Corner_Exterior_Brick", new(-2, y,  2), new(0, -90, 0)));
-                list.Add(new("Corner_Exterior_Brick", new( 2, y, -2), new(0,  90, 0)));
-                list.Add(new("Corner_Exterior_Brick", new(-2, y, -2), new(0, 180, 0)));
-            }
-            list.Add(new("Roof_Tower_RoundTiles", new(0, 9.0f, 0), new(0, 0, 0), new Vector3(1.05f, 1.0f, 1.05f)));
-            return BakeCombinedPrefab("MedievalKit_Watchtower", list, 4.15f, 4.15f);
-        }
-
-        private static GameObject BuildSingleObjPrefab(string prefabName, string objName)
-        {
-            var list = new List<PiecePlacement> { new(objName, Vector3.zero, Vector3.zero) };
-            return BakeCombinedPrefab(prefabName, list, 0f, 0f);
-        }
-
-        private static GameObject BakeCombinedPrefab(string prefabName, List<PiecePlacement> pieces, float plinthW, float plinthD)
-        {
-            string prefabPath = $"{PrefabDir}/{prefabName}.prefab";
-            string meshPath   = $"{MeshDir}/{prefabName}_Mesh.asset";
-
-            // Bucket CombineInstances by canonical material key so each building becomes 1 single GPU-instanced Mesh!
-            var buckets = new Dictionary<string, List<CombineInstance>>();
-
-            void AddBucket(string matKey, Mesh src, int subIdx, Matrix4x4 mtx)
-            {
-                if (!_mats.ContainsKey(matKey)) matKey = "MI_UnevenBrick";
-                if (!buckets.TryGetValue(matKey, out var lst)) { lst = new List<CombineInstance>(); buckets[matKey] = lst; }
-                lst.Add(new CombineInstance { mesh = src, subMeshIndex = subIdx, transform = mtx });
+                if (!_b.TryGetValue(m, out var d)) { d = (new(), new(), new()); _b[m] = d; }
+                return d;
             }
 
-            // Deep stone plinth so houses NEVER float even on sloped hillside terrain!
-            Mesh cubeMesh = null;
-            if (plinthW > 0.1f && plinthD > 0.1f)
+            public void Quad(Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 outHint, float uScale = 1f, float vScale = 1f)
             {
-                var tmpCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cubeMesh = Object.Instantiate(tmpCube.GetComponent<MeshFilter>().sharedMesh);
-                Object.DestroyImmediate(tmpCube);
-                AddBucket("MI_UnevenBrick", cubeMesh, 0, Matrix4x4.TRS(new Vector3(0f, -1.25f, 0f), Quaternion.identity, new Vector3(plinthW, 2.65f, plinthD)));
+                var g = Get(m);
+                int i = g.v.Count;
+                g.v.Add(a); g.v.Add(b); g.v.Add(c); g.v.Add(d);
+                g.uv.Add(new(0, 0)); g.uv.Add(new(uScale, 0)); g.uv.Add(new(uScale, vScale)); g.uv.Add(new(0, vScale));
+                Vector3 n = Vector3.Cross(b - a, c - a);
+                if (Vector3.Dot(n, outHint) >= 0f)
+                { g.t.Add(i); g.t.Add(i + 1); g.t.Add(i + 2); g.t.Add(i); g.t.Add(i + 2); g.t.Add(i + 3); }
+                else
+                { g.t.Add(i); g.t.Add(i + 2); g.t.Add(i + 1); g.t.Add(i); g.t.Add(i + 3); g.t.Add(i + 2); }
             }
 
-            foreach (var pl in pieces)
+            public void Tri(Material m, Vector3 a, Vector3 b, Vector3 c, Vector3 outHint)
             {
-                GameObject obj = AssetDatabase.LoadAssetAtPath<GameObject>($"{KitDir}/{pl.objName}.obj");
-                if (obj == null) { Debug.LogWarning($"[MedievalKit] Missing OBJ: {pl.objName}"); continue; }
-                Matrix4x4 parentMtx = Matrix4x4.TRS(pl.pos, Quaternion.Euler(pl.euler), pl.scale);
-                foreach (var mf in obj.GetComponentsInChildren<MeshFilter>())
+                var g = Get(m);
+                int i = g.v.Count;
+                g.v.Add(a); g.v.Add(b); g.v.Add(c);
+                g.uv.Add(new(0, 0)); g.uv.Add(new(1, 0)); g.uv.Add(new(0.5f, 1));
+                Vector3 n = Vector3.Cross(b - a, c - a);
+                if (Vector3.Dot(n, outHint) >= 0f) { g.t.Add(i); g.t.Add(i + 1); g.t.Add(i + 2); }
+                else { g.t.Add(i); g.t.Add(i + 2); g.t.Add(i + 1); }
+            }
+
+            public void Box(Material m, Vector3 center, Vector3 size, float uvDensity = 0.55f)
+            {
+                float hx = size.x * 0.5f, hy = size.y * 0.5f, hz = size.z * 0.5f;
+                float x0 = center.x - hx, x1 = center.x + hx, y0 = center.y - hy, y1 = center.y + hy, z0 = center.z - hz, z1 = center.z + hz;
+                float ux = Mathf.Max(0.35f, size.x * uvDensity), uy = Mathf.Max(0.35f, size.y * uvDensity), uz = Mathf.Max(0.35f, size.z * uvDensity);
+                Quad(m, new(x0,y0,z0), new(x1,y0,z0), new(x1,y1,z0), new(x0,y1,z0), Vector3.back,    ux, uy);
+                Quad(m, new(x1,y0,z1), new(x0,y0,z1), new(x0,y1,z1), new(x1,y1,z1), Vector3.forward, ux, uy);
+                Quad(m, new(x1,y0,z0), new(x1,y0,z1), new(x1,y1,z1), new(x1,y1,z0), Vector3.right,   uz, uy);
+                Quad(m, new(x0,y0,z1), new(x0,y0,z0), new(x0,y1,z0), new(x0,y1,z1), Vector3.left,    uz, uy);
+                Quad(m, new(x0,y1,z0), new(x1,y1,z0), new(x1,y1,z1), new(x0,y1,z1), Vector3.up,      ux, uz);
+                Quad(m, new(x0,y0,z1), new(x1,y0,z1), new(x1,y0,z0), new(x0,y0,z0), Vector3.down,    ux, uz);
+            }
+
+            // Shallow 4-sided Mediterranean / Ottoman Hipped Roof (Dört Eğimli Alçak Kırma Çatı!)
+            public void HippedRoof(Material roofMat, Material eaveMat, Vector3 centerBase, float w, float d, float peakH, float ridgeFrac = 0.42f)
+            {
+                float hx = w * 0.5f, hz = d * 0.5f, y0 = centerBase.y, y1 = y0 + peakH;
+                float rx = hx * (w >= d ? ridgeFrac : 0.08f);
+                float rz = hz * (d > w  ? ridgeFrac : 0.08f);
+                Vector3 c0 = new(centerBase.x - hx, y0, centerBase.z - hz);
+                Vector3 c1 = new(centerBase.x + hx, y0, centerBase.z - hz);
+                Vector3 c2 = new(centerBase.x + hx, y0, centerBase.z + hz);
+                Vector3 c3 = new(centerBase.x - hx, y0, centerBase.z + hz);
+                Vector3 r0 = new(centerBase.x - rx, y1, centerBase.z - rz);
+                Vector3 r1 = new(centerBase.x + rx, y1, centerBase.z - rz);
+                Vector3 r2 = new(centerBase.x + rx, y1, centerBase.z + rz);
+                Vector3 r3 = new(centerBase.x - rx, y1, centerBase.z + rz);
+                // Under-eave soffit board
+                Box(eaveMat, new Vector3(centerBase.x, y0 - 0.04f, centerBase.z), new Vector3(w, 0.09f, d), 0.5f);
+                // 4 sloped tile faces
+                Quad(roofMat, c0, c1, r1, r0, new Vector3(0, 1, -1), w * 0.5f, peakH * 1.1f);
+                Quad(roofMat, c2, c3, r3, r2, new Vector3(0, 1,  1), w * 0.5f, peakH * 1.1f);
+                Quad(roofMat, c1, c2, r2, r1, new Vector3( 1, 1, 0), d * 0.5f, peakH * 1.1f);
+                Quad(roofMat, c3, c0, r0, r3, new Vector3(-1, 1, 0), d * 0.5f, peakH * 1.1f);
+                // Ridge cap
+                Box(roofMat, new Vector3(centerBase.x, y1, centerBase.z), new Vector3(rx * 2f + 0.14f, 0.10f, rz * 2f + 0.14f), 0.5f);
+            }
+
+            // Shallow Anatolian / Seljuk Vaulted Stone/Earth Dome
+            public void LowDome(Material mat, Vector3 baseCenter, float radius, float height, int segs = 10, int rings = 4)
+            {
+                for (int r = 0; r < rings; r++)
                 {
-                    Mesh sm = mf.sharedMesh;
-                    var mr = mf.GetComponent<MeshRenderer>();
-                    if (sm == null || mr == null) continue;
-                    Matrix4x4 mtx = parentMtx * mf.transform.localToWorldMatrix;
-                    var smMats = mr.sharedMaterials;
-                    for (int s = 0; s < sm.subMeshCount; s++)
+                    float t0 = (float)r / rings * Mathf.PI * 0.5f;
+                    float t1 = (float)(r + 1) / rings * Mathf.PI * 0.5f;
+                    float rad0 = Mathf.Cos(t0) * radius, y0 = baseCenter.y + Mathf.Sin(t0) * height;
+                    float rad1 = Mathf.Cos(t1) * radius, y1 = baseCenter.y + Mathf.Sin(t1) * height;
+                    for (int s = 0; s < segs; s++)
                     {
-                        string rawName = (s < smMats.Length && smMats[s] != null) ? smMats[s].name : "MI_UnevenBrick";
-                        string key = ResolveMatKey(rawName);
-                        AddBucket(key, sm, s, mtx);
+                        float a0 = (float)s / segs * Mathf.PI * 2f;
+                        float a1 = (float)(s + 1) / segs * Mathf.PI * 2f;
+                        Vector3 p0 = new(baseCenter.x + Mathf.Cos(a0) * rad0, y0, baseCenter.z + Mathf.Sin(a0) * rad0);
+                        Vector3 p1 = new(baseCenter.x + Mathf.Cos(a1) * rad0, y0, baseCenter.z + Mathf.Sin(a1) * rad0);
+                        Vector3 p2 = new(baseCenter.x + Mathf.Cos(a1) * rad1, y1, baseCenter.z + Mathf.Sin(a1) * rad1);
+                        Vector3 p3 = new(baseCenter.x + Mathf.Cos(a0) * rad1, y1, baseCenter.z + Mathf.Sin(a0) * rad1);
+                        Vector3 outDir = ((p0 + p1 + p2 + p3) * 0.25f - baseCenter).normalized + Vector3.up * 0.25f;
+                        Quad(mat, p0, p1, p2, p3, outDir, 0.4f, 0.4f);
                     }
                 }
             }
 
-            var finalSubMeshes = new List<CombineInstance>();
-            var finalMats      = new List<Material>();
-            var tempMeshes     = new List<Mesh>();
-
-            // Always put MI_RoundTiles last or deterministic order so roof variant swapping is trivial!
-            var orderedKeys = new List<string>(buckets.Keys);
-            orderedKeys.Sort();
-            foreach (var key in orderedKeys)
+            // Recessed window with wood frame + shutter
+            public void WindowRow(Material frameMat, Material recessMat, Vector3 wallCenter, Vector3 right, Vector3 outward, int count, float spacing, float winW, float winH)
             {
-                var subM = new Mesh { indexFormat = IndexFormat.UInt32 };
-                subM.CombineMeshes(buckets[key].ToArray(), true, true);
-                tempMeshes.Add(subM);
-                finalSubMeshes.Add(new CombineInstance { mesh = subM, transform = Matrix4x4.identity });
-                finalMats.Add(_mats[key]);
+                float start = -(count - 1) * spacing * 0.5f;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 p = wallCenter + right * (start + i * spacing);
+                    // Frame + shutter border
+                    Vector3 fSize = Mathf.Abs(outward.z) > 0.5f
+                        ? new Vector3(winW + 0.14f, winH + 0.14f, 0.10f)
+                        : new Vector3(0.10f, winH + 0.14f, winW + 0.14f);
+                    Vector3 rSize = Mathf.Abs(outward.z) > 0.5f
+                        ? new Vector3(winW, winH, 0.13f)
+                        : new Vector3(0.13f, winH, winW);
+                    Box(frameMat,  p + outward * 0.02f, fSize, 0.6f);
+                    Box(recessMat, p + outward * 0.03f, rSize, 0.6f);
+                }
             }
 
-            Mesh combined = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
-            if (combined == null) { combined = new Mesh { name = prefabName + "_Mesh" }; AssetDatabase.CreateAsset(combined, meshPath); }
-            combined.Clear();
-            combined.indexFormat = IndexFormat.UInt32;
-            combined.CombineMeshes(finalSubMeshes.ToArray(), false, false);
-            combined.RecalculateBounds();
-            EditorUtility.SetDirty(combined);
-
-            foreach (var tm in tempMeshes) Object.DestroyImmediate(tm);
-            if (cubeMesh != null) Object.DestroyImmediate(cubeMesh);
-
-            var root = new GameObject(prefabName);
-            root.AddComponent<MeshFilter>().sharedMesh = combined;
-            root.AddComponent<MeshRenderer>().sharedMaterials = finalMats.ToArray();
-            var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
-            Object.DestroyImmediate(root);
-            return prefab;
-        }
-
-        private static string ResolveMatKey(string raw)
-        {
-            if (string.IsNullOrEmpty(raw)) return "MI_UnevenBrick";
-            if (raw.Contains("RoundTiles")) return "MI_RoundTiles";
-            if (raw.Contains("WindowGlass")) return "MI_WindowGlass";
-            if (raw.Contains("WoodTrim")) return "MI_WoodTrim";
-            if (raw.Contains("UnevenBrick")) return "MI_UnevenBrick";
-            if (raw.Contains("RockTrim")) return "MI_RockTrim";
-            if (raw.Contains("Metal")) return "MI_MetalOrnaments";
-            if (raw.Contains("Brick")) return "MI_Brick";
-            if (raw.Contains("Plaster")) return "MI_Plaster";
-            return "MI_UnevenBrick";
-        }
-
-        // ============================================================
-        //  PUBLIC SPAWNERS FOR CITIES, SUBURBS, VILLAGES & CASTLES!
-        // ============================================================
-        public static GameObject SpawnStudioHouse(Transform parent, Vector3 localPos, float yaw, bool isSuburb, int roofVariant, System.Random rng)
-        {
-            EnsureReady();
-            GameObject prefab;
-            float baseScale;
-            double pick = rng.NextDouble();
-            if (isSuburb)
+            public GameObject SavePrefab(string name)
             {
-                prefab = pick < 0.58 ? _prefabCottage : (pick < 0.88 ? _prefabTownhouse : _prefabManor);
-                baseScale = prefab == _prefabCottage ? 0.34f : 0.31f;
+                string prefabPath = $"{PrefabDir}/{name}.prefab";
+                string meshPath   = $"{MeshDir}/{name}_Mesh.asset";
+                var cis = new List<CombineInstance>();
+                var mats = new List<Material>();
+                var tmps = new List<Mesh>();
+
+                foreach (var kv in _b)
+                {
+                    var sm = new Mesh();
+                    sm.SetVertices(kv.Value.v);
+                    sm.SetUVs(0, kv.Value.uv);
+                    sm.SetTriangles(kv.Value.t, 0);
+                    sm.RecalculateNormals();
+                    sm.RecalculateTangents();
+                    tmps.Add(sm);
+                    cis.Add(new CombineInstance { mesh = sm, transform = Matrix4x4.identity });
+                    mats.Add(kv.Key);
+                }
+
+                Mesh combined = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+                if (combined == null) { combined = new Mesh { name = name + "_Mesh" }; AssetDatabase.CreateAsset(combined, meshPath); }
+                combined.Clear();
+                combined.CombineMeshes(cis.ToArray(), false, false);
+                combined.RecalculateBounds();
+                EditorUtility.SetDirty(combined);
+                foreach (var tm in tmps) Object.DestroyImmediate(tm);
+
+                var root = new GameObject(name);
+                root.AddComponent<MeshFilter>().sharedMesh = combined;
+                root.AddComponent<MeshRenderer>().sharedMaterials = mats.ToArray();
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                Object.DestroyImmediate(root);
+                return prefab;
+            }
+        }
+
+        // ============================================================
+        //  1) OSMANLI / RUMELİ (Bursa / Edirne / Safranbolu Konak & Cumba)
+        // ============================================================
+        private static GameObject BuildOttomanKonak(string name, Material stone, Material plaster, Material roof, float wMul, float dMul)
+        {
+            var b = new ArchMeshBuilder();
+            float gw = 1.65f * wMul, gd = 1.50f * dMul, gh = 1.15f;
+            // Deep stone foundation + ground floor
+            b.Box(stone, new(0, -1.1f + gh * 0.5f, 0), new(gw, gh + 2.2f, gd));
+            // Recessed arched door on +Z
+            b.Box(_mTimberDark,  new(-0.22f, 0.44f,  gd * 0.5f + 0.02f), new(0.46f, 0.88f, 0.12f));
+            b.Box(_mWindowRecess,new(-0.22f, 0.42f,  gd * 0.5f + 0.04f), new(0.32f, 0.74f, 0.12f));
+            // Overhanging cantilevered 2nd story (CUMBA!) + timber belt + payanda brackets
+            float uw = gw + 0.34f, ud = gd + 0.36f, uh = 1.18f;
+            b.Box(_mTimberDark, new(0, gh + 0.02f, 0), new(uw + 0.06f, 0.12f, ud + 0.06f));
+            b.Box(plaster,      new(0, gh + uh * 0.5f + 0.06f, 0), new(uw, uh, ud));
+            // Corner vertical walnut timber posts & horizontal hatıl beams
+            for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
+            {
+                b.Box(_mTimberDark, new(sx * uw * 0.49f, gh + uh * 0.5f + 0.06f, sz * ud * 0.49f), new(0.11f, uh + 0.08f, 0.11f));
+                // Diagonal payanda wooden support corbel under cumba
+                b.Box(_mTimberDark, new(sx * gw * 0.46f, gh - 0.16f, sz * gd * 0.52f), new(0.10f, 0.34f, 0.28f));
+            }
+            // Kafes lattice windows on all 4 upper facades!
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, gh + 0.66f,  ud * 0.5f), Vector3.right,   Vector3.forward, 3, 0.52f, 0.28f, 0.46f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, gh + 0.66f, -ud * 0.5f), Vector3.right,   Vector3.back,    2, 0.62f, 0.28f, 0.46f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new( uw * 0.5f, gh + 0.66f, 0), Vector3.forward, Vector3.right,   2, 0.58f, 0.28f, 0.46f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(-uw * 0.5f, gh + 0.66f, 0), Vector3.forward, Vector3.left,    2, 0.58f, 0.28f, 0.46f);
+            // Shallow 4-sided Ottoman hipped clay-tile roof (alçak kırma çatı, 22°) + wide timber eaves + chimney!
+            float roofY = gh + uh + 0.06f;
+            b.HippedRoof(roof, _mTimberDark, new(0, roofY, 0), uw + 0.42f, ud + 0.42f, 0.68f, 0.45f);
+            b.Box(stone, new(uw * 0.28f, roofY + 0.55f, -ud * 0.22f), new(0.24f, 0.72f, 0.24f));
+            return b.SavePrefab(name);
+        }
+
+        private static GameObject BuildOttomanCottage(string name, Material stone, Material plaster, Material roof)
+        {
+            var b = new ArchMeshBuilder();
+            b.Box(stone,   new(0, -1.0f, 0), new(1.55f, 2.35f, 1.45f));
+            b.Box(plaster, new(0, 0.68f, 0), new(1.62f, 0.98f, 1.52f));
+            b.Box(_mTimberDark, new(0, 0.22f, 0), new(1.66f, 0.09f, 1.56f));
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 0.68f,  0.76f), Vector3.right, Vector3.forward, 2, 0.56f, 0.26f, 0.38f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 0.68f, -0.76f), Vector3.right, Vector3.back,    2, 0.56f, 0.26f, 0.38f);
+            b.HippedRoof(roof, _mTimberDark, new(0, 1.18f, 0), 2.02f, 1.92f, 0.56f, 0.40f);
+            b.Box(stone, new(-0.38f, 1.62f, 0.22f), new(0.22f, 0.55f, 0.22f));
+            return b.SavePrefab(name);
+        }
+
+        // ============================================================
+        //  2) DOĞU ANADOLU / AKKOYUNLU / SELÇUKLU / MEMLÜK (Düz Damlı Taş Eyvan & Kubbeli Avlu!)
+        // ============================================================
+        private static GameObject BuildAnatolianEyvan(string name, Material stone, Material earthRoof, Material timber, bool withDome)
+        {
+            var b = new ArchMeshBuilder();
+            float w = 2.05f, d = 1.85f, h = 1.95f;
+            // Deep stone base + main flat-roofed block
+            b.Box(stone, new(0, -1.1f + h * 0.5f, 0), new(w, h + 2.2f, d));
+            // Recessed arched eyvan portico on front (+Z)
+            b.Box(_mWindowRecess, new(0, 0.58f, d * 0.5f - 0.06f), new(0.76f, 1.12f, 0.26f));
+            b.Box(stone, new(-0.56f, 0.58f, d * 0.5f + 0.06f), new(0.36f, 1.16f, 0.24f));
+            b.Box(stone, new( 0.56f, 0.58f, d * 0.5f + 0.06f), new(0.36f, 1.16f, 0.24f));
+            b.Box(stone, new(0, 1.24f, d * 0.5f + 0.06f), new(1.48f, 0.26f, 0.24f));
+            // Deep-set narrow windows
+            b.WindowRow(timber, _mWindowRecess, new(0, 1.56f,  d * 0.5f), Vector3.right,   Vector3.forward, 2, 0.84f, 0.24f, 0.36f);
+            b.WindowRow(timber, _mWindowRecess, new( w * 0.5f, 1.38f, 0), Vector3.forward, Vector3.right,   2, 0.72f, 0.24f, 0.36f);
+            b.WindowRow(timber, _mWindowRecess, new(-w * 0.5f, 1.38f, 0), Vector3.forward, Vector3.left,    2, 0.72f, 0.24f, 0.36f);
+            // Flat compacted-earth terrace roof + 4 stone parapet walls!
+            b.Box(earthRoof, new(0, h + 0.02f, 0), new(w - 0.14f, 0.08f, d - 0.14f));
+            b.Box(stone, new(0, h + 0.16f,  d * 0.5f - 0.09f), new(w, 0.30f, 0.18f));
+            b.Box(stone, new(0, h + 0.16f, -d * 0.5f + 0.09f), new(w, 0.30f, 0.18f));
+            b.Box(stone, new( w * 0.5f - 0.09f, h + 0.16f, 0), new(0.18f, 0.30f, d));
+            b.Box(stone, new(-w * 0.5f + 0.09f, h + 0.16f, 0), new(0.18f, 0.30f, d));
+            // Protruding wooden ceiling beam ends (hezen!) along the roofline
+            for (int k = -2; k <= 2; k++)
+                b.Box(timber, new(k * 0.38f, h - 0.10f, 0), new(0.09f, 0.09f, d + 0.34f));
+            if (withDome)
+            {
+                // Authentic Anatolian / Mesopotamian stone/mudbrick shallow dome on half of the terrace!
+                b.LowDome(stone, new(-0.22f, h + 0.05f, -0.10f), 0.74f, 0.64f, 10, 4);
             }
             else
             {
-                prefab = pick < 0.45 ? _prefabTownhouse : (pick < 0.78 ? _prefabManor : (pick < 0.92 ? _prefabInn : _prefabCottage));
-                baseScale = prefab == _prefabCottage ? 0.35f : 0.33f;
+                // Small upper rooftop wind-room / stair headhouse
+                b.Box(stone, new(-0.48f, h + 0.44f, -0.36f), new(0.86f, 0.66f, 0.82f));
+                b.Box(earthRoof, new(-0.48f, h + 0.78f, -0.36f), new(0.80f, 0.06f, 0.76f));
             }
+            return b.SavePrefab(name);
+        }
+
+        private static GameObject BuildAnatolianTerrace(string name, Material stone, Material earthRoof, Material timber)
+        {
+            var b = new ArchMeshBuilder();
+            // Stepped 2-tier flat-roofed Eastern Anatolian / Mardin house (lower courtyard + taller main wing)
+            b.Box(stone, new(-0.35f, -0.45f, 0.10f), new(1.42f, 3.65f, 1.55f)); // tall block (-2.27..+1.38)
+            b.Box(stone, new( 0.55f, -0.78f, -0.15f), new(1.15f, 2.75f, 1.38f)); // lower terrace wing (-2.15..+0.60 -> +1.1)
+            b.Box(stone, new( 0.55f, 0.52f, -0.15f), new(1.15f, 1.05f, 1.38f));
+            // Flat earth roofs + stone parapets
+            b.Box(earthRoof, new(-0.35f, 1.39f, 0.10f), new(1.30f, 0.08f, 1.44f));
+            b.Box(stone, new(-0.35f, 1.52f,  0.80f), new(1.42f, 0.24f, 0.15f));
+            b.Box(stone, new(-0.35f, 1.52f, -0.60f), new(1.42f, 0.24f, 0.15f));
+            b.Box(earthRoof, new( 0.55f, 1.06f, -0.15f), new(1.04f, 0.08f, 1.26f));
+            b.Box(stone, new( 0.55f, 1.18f,  0.47f), new(1.15f, 0.20f, 0.14f));
+            b.Box(stone, new( 0.55f, 1.18f, -0.77f), new(1.15f, 0.20f, 0.14f));
+            // Protruding hezen timber beams + recessed arched windows
+            for (int k = -1; k <= 1; k++)
+                b.Box(timber, new(-0.35f + k * 0.42f, 1.26f, 0.10f), new(0.08f, 0.08f, 1.82f));
+            b.WindowRow(timber, _mWindowRecess, new(-0.35f, 0.92f, 0.88f), Vector3.right, Vector3.forward, 2, 0.52f, 0.22f, 0.34f);
+            b.WindowRow(timber, _mWindowRecess, new( 0.55f, 0.58f, 0.54f), Vector3.right, Vector3.forward, 1, 0.40f, 0.26f, 0.42f);
+            return b.SavePrefab(name);
+        }
+
+        // ============================================================
+        //  3) BİZANS / TRABZON RUM / SIRP (Kırmızı Tuğla + Taş Kemerli Loggia!)
+        // ============================================================
+        private static GameObject BuildByzantineLoggia(string name, Material byzBrick, Material ashlar, Material roof)
+        {
+            var b = new ArchMeshBuilder();
+            float w = 2.00f, d = 1.58f;
+            // Stone ground floor with 3-bay recessed arched loggia arcade
+            b.Box(ashlar,   new(0, -0.60f, 0), new(w, 3.20f, d)); // -2.2..+1.0
+            for (int k = -1; k <= 1; k++)
+                b.Box(_mWindowRecess, new(k * 0.56f, 0.48f, d * 0.5f + 0.01f), new(0.36f, 0.78f, 0.16f));
+            // Brick-and-stone band upper story (opus mixtum)
+            b.Box(ashlar,   new(0, 1.04f, 0), new(w + 0.10f, 0.14f, d + 0.10f));
+            b.Box(byzBrick, new(0, 1.66f, 0), new(w + 0.04f, 1.18f, d + 0.04f));
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 1.72f,  d * 0.5f + 0.02f), Vector3.right, Vector3.forward, 3, 0.54f, 0.24f, 0.44f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 1.72f, -d * 0.5f - 0.02f), Vector3.right, Vector3.back,    3, 0.54f, 0.24f, 0.44f);
+            // Low Mediterranean hipped terracotta roof (19° gentle Byzantine slope!)
+            b.HippedRoof(roof, ashlar, new(0, 2.26f, 0), w + 0.34f, d + 0.34f, 0.54f, 0.50f);
+            return b.SavePrefab(name);
+        }
+
+        private static GameObject BuildByzantineTower(string name, Material byzBrick, Material plaster, Material roof)
+        {
+            var b = new ArchMeshBuilder();
+            b.Box(byzBrick, new(0, -0.35f, 0), new(1.52f, 4.10f, 1.52f)); // -2.4..+1.7
+            b.Box(plaster,  new(0, 2.15f, 0),  new(1.58f, 0.95f, 1.58f));
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 2.16f,  0.79f), Vector3.right, Vector3.forward, 2, 0.52f, 0.22f, 0.40f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 2.16f, -0.79f), Vector3.right, Vector3.back,    2, 0.52f, 0.22f, 0.40f);
+            b.HippedRoof(roof, _mTimberDark, new(0, 2.64f, 0), 1.88f, 1.88f, 0.52f, 0.22f);
+            return b.SavePrefab(name);
+        }
+
+        // ============================================================
+        //  4) EGE / YUNAN / AKDENİZ (Beyaz Badanalı Teras & Mavi Kepenkli Taş Ev!)
+        // ============================================================
+        private static GameObject BuildAegeanHouse(string name, Material whitewash, Material stoneBase, Material blueShutter, bool lowTileRoof)
+        {
+            var b = new ArchMeshBuilder();
+            b.Box(stoneBase, new(0, -1.15f, 0), new(1.76f, 2.30f, 1.52f)); // coastal stone foundation
+            b.Box(whitewash, new(0, 0.78f, 0),  new(1.72f, 1.58f, 1.48f));
+            b.Box(whitewash, new(0.75f, 0.42f, -0.15f), new(0.84f, 0.90f, 1.15f)); // stepped side terrace
+            b.WindowRow(blueShutter, _mWindowRecess, new(0, 0.96f,  0.74f), Vector3.right, Vector3.forward, 2, 0.62f, 0.26f, 0.40f);
+            b.WindowRow(blueShutter, _mWindowRecess, new(0, 0.96f, -0.74f), Vector3.right, Vector3.back,    2, 0.62f, 0.26f, 0.40f);
+            b.Box(blueShutter, new(-0.42f, 0.38f, 0.75f), new(0.36f, 0.74f, 0.10f));
+            if (lowTileRoof)
+            {
+                b.HippedRoof(_mRoofOchreTile, whitewash, new(0, 1.58f, 0), 2.02f, 1.78f, 0.44f, 0.45f);
+            }
+            else
+            {
+                // Flat sun-bleached Aegean terrace with white parapet
+                b.Box(whitewash, new(0, 1.66f,  0.67f), new(1.72f, 0.20f, 0.14f));
+                b.Box(whitewash, new(0, 1.66f, -0.67f), new(1.72f, 0.20f, 0.14f));
+                b.Box(whitewash, new( 0.79f, 1.66f, 0), new(0.14f, 0.20f, 1.48f));
+                b.Box(whitewash, new(-0.79f, 1.66f, 0), new(0.14f, 0.20f, 1.48f));
+            }
+            return b.SavePrefab(name);
+        }
+
+        // ============================================================
+        //  5) VENEDİK / CENEVİZ / HAÇLI LATİN (Mazgallı Kesme Taş Palazzo & Kule!)
+        // ============================================================
+        private static GameObject BuildCrusaderPalazzo(string name, Material stoneMain, Material stoneTrim, Material roof, bool tallTower)
+        {
+            var b = new ArchMeshBuilder();
+            float w = tallTower ? 1.48f : 1.95f;
+            float d = tallTower ? 1.48f : 1.60f;
+            float h = tallTower ? 3.25f : 2.35f;
+            b.Box(stoneMain, new(0, -1.1f + h * 0.5f, 0), new(w, h + 2.2f, d));
+            // Heavy stone cornice + Gothic arched windows
+            b.Box(stoneTrim, new(0, h * 0.48f, 0), new(w + 0.12f, 0.14f, d + 0.12f));
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, h * 0.72f,  d * 0.5f), Vector3.right, Vector3.forward, tallTower ? 2 : 3, 0.52f, 0.22f, 0.48f);
+            b.WindowRow(_mShutterDark, _mWindowRecess, new(0, h * 0.72f, -d * 0.5f), Vector3.right, Vector3.back,    tallTower ? 2 : 3, 0.52f, 0.22f, 0.48f);
+            b.Box(_mWindowRecess, new(0, 0.48f, d * 0.5f + 0.02f), new(0.46f, 0.92f, 0.14f));
+            if (tallTower)
+            {
+                // Crenellated stone machicolation parapet!
+                b.Box(stoneTrim, new(0, h + 0.08f, 0), new(w + 0.22f, 0.24f, d + 0.22f));
+                for (int sx = -1; sx <= 1; sx++)
+                {
+                    b.Box(stoneMain, new(sx * (w * 0.42f), h + 0.34f,  d * 0.52f), new(0.28f, 0.30f, 0.22f));
+                    b.Box(stoneMain, new(sx * (w * 0.42f), h + 0.34f, -d * 0.52f), new(0.28f, 0.30f, 0.22f));
+                }
+            }
+            else
+            {
+                b.HippedRoof(roof, stoneTrim, new(0, h + 0.02f, 0), w + 0.28f, d + 0.28f, 0.50f, 0.48f);
+            }
+            return b.SavePrefab(name);
+        }
+
+        private static GameObject BuildStoneWatchtower(string name, Material stone, Material timber, Material cap)
+        {
+            var b = new ArchMeshBuilder();
+            b.Box(stone, new(0, 0.8f, 0), new(2.1f, 6.2f, 2.1f)); // deep foundation (-2.3..+3.9)
+            b.Box(stone, new(0, 4.05f, 0), new(2.45f, 0.38f, 2.45f));
+            for (int sx = -1; sx <= 1; sx++)
+            {
+                b.Box(stone, new(sx * 0.95f, 4.42f,  1.10f), new(0.42f, 0.42f, 0.26f));
+                b.Box(stone, new(sx * 0.95f, 4.42f, -1.10f), new(0.42f, 0.42f, 0.26f));
+                b.Box(stone, new( 1.10f, 4.42f, sx * 0.95f), new(0.26f, 0.42f, 0.42f));
+                b.Box(stone, new(-1.10f, 4.42f, sx * 0.95f), new(0.26f, 0.42f, 0.42f));
+            }
+            b.HippedRoof(cap, timber, new(0, 4.28f, 0), 2.10f, 2.10f, 1.15f, 0.05f);
+            return b.SavePrefab(name);
+        }
+
+        // ============================================================
+        //  PUBLIC SPAWNERS (Medeniyete Özgü Gerçekçi Bina Seçimi!)
+        // ============================================================
+        public static GameObject SpawnCivHouse(Transform parent, Vector3 localPos, float yaw, CivStyle style, bool isSuburb, System.Random rng)
+        {
+            EnsureReady();
+            var pool = (isSuburb ? _suburbPrefabs : _urbanPrefabs)[style];
+            GameObject prefab = pool[rng.Next(pool.Length)];
             if (prefab == null) return null;
 
             var inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -458,43 +552,18 @@ namespace Fetih.EditorTools
             inst.transform.SetParent(parent, false);
             inst.transform.localPosition = localPos;
             inst.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            float sc = baseScale * (0.88f + (float)rng.NextDouble() * 0.28f);
-            inst.transform.localScale = new Vector3(sc, sc * (0.92f + (float)rng.NextDouble() * 0.16f), sc);
-
-            // Apply 3-tone weathered medieval roof palette (aged terracotta, dark weathered tile, stone slate)
-            var mr = inst.GetComponent<MeshRenderer>();
-            if (mr != null && _roofVariants != null && _roofVariants.Length > 0)
-            {
-                Material roofMat = _roofVariants[Mathf.Abs(roofVariant) % _roofVariants.Length];
-                var mats = mr.sharedMaterials;
-                bool changed = false;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    if (mats[i] != null && mats[i].name.Contains("Roof")) { mats[i] = roofMat; changed = true; }
-                }
-                if (changed) mr.sharedMaterials = mats;
-            }
+            float baseSc = isSuburb ? 0.88f : 0.96f;
+            float sc = baseSc * (0.86f + (float)rng.NextDouble() * 0.30f);
+            inst.transform.localScale = new Vector3(sc, sc * (0.90f + (float)rng.NextDouble() * 0.22f), sc);
             return inst;
         }
 
-        public static GameObject SpawnInnBuilding(Transform parent, Vector3 localPos, float yaw, float scale = 0.42f)
+        public static GameObject SpawnWatchtower(Transform parent, Vector3 localPos, float yaw, float scale = 1.0f, bool basalt = false)
         {
             EnsureReady();
-            if (_prefabInn == null) return null;
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(_prefabInn);
-            inst.name = "MedievalInn";
-            inst.transform.SetParent(parent, false);
-            inst.transform.localPosition = localPos;
-            inst.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            inst.transform.localScale = Vector3.one * scale;
-            return inst;
-        }
-
-        public static GameObject SpawnWatchtower(Transform parent, Vector3 localPos, float yaw, float scale = 0.42f)
-        {
-            EnsureReady();
-            if (_prefabWatchtower == null) return null;
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(_prefabWatchtower);
+            GameObject p = basalt ? _watchtowerBasalt : _watchtowerStone;
+            if (p == null) return null;
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(p);
             inst.name = "MedievalWatchtower";
             inst.transform.SetParent(parent, false);
             inst.transform.localPosition = localPos;
@@ -503,33 +572,7 @@ namespace Fetih.EditorTools
             return inst;
         }
 
-        public static GameObject SpawnTowerRoofCap(Transform parent, Vector3 localPos, float radius)
-        {
-            EnsureReady();
-            if (_prefabTowerRoof == null) return null;
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(_prefabTowerRoof);
-            inst.name = "BastionTileRoof3D";
-            inst.transform.SetParent(parent, false);
-            inst.transform.localPosition = localPos;
-            float sc = radius / 2.25f;
-            inst.transform.localScale = new Vector3(sc, sc * 0.85f, sc);
-            return inst;
-        }
-
-        public static void SpawnStreetProps(Transform parent, Vector3 localPos, float yaw, System.Random rng)
-        {
-            EnsureReady();
-            GameObject p = rng.NextDouble() < 0.40 ? _prefabWagon : (rng.NextDouble() < 0.70 ? _prefabCrate : _prefabFence);
-            if (p == null) return;
-            var inst = (GameObject)PrefabUtility.InstantiatePrefab(p);
-            inst.name = "MedievalProp";
-            inst.transform.SetParent(parent, false);
-            inst.transform.localPosition = localPos;
-            inst.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            inst.transform.localScale = Vector3.one * 0.45f;
-        }
-
-        public static GameObject SpawnModularFortKeep(Transform parent, Vector3 localPos, float yaw, float scale = 0.48f)
+        public static GameObject SpawnModularFortKeep(Transform parent, Vector3 localPos, float yaw, float scale = 0.72f)
         {
             GameObject fortFbx = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/PolyHaven/modular_fort_01/modular_fort_01.fbx");
             if (fortFbx == null) return null;

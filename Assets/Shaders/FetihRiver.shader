@@ -3,10 +3,11 @@ Shader "Fetih/RiverWater"
     Properties
     {
         _WaveNormal ("Flow Normal Map", 2D) = "bump" {}
-        _RiverColor ("River Water Color", Color) = (0.07, 0.27, 0.35, 0.82)
+        _RiverColor ("River Water Color", Color) = (0.07, 0.27, 0.35, 0.86)
         _SkyColor ("Sky Reflection", Color) = (0.58, 0.72, 0.82, 1.0)
         _FlowSpeed ("Flow Speed", Float) = 0.22
         _IsLake ("Is Lake (0=River, 1=Lake)", Float) = 0.0
+        _IsSalt ("Is Salt Lake (0=Fresh, 1=Tuz Golu)", Float) = 0.0
     }
 
     SubShader
@@ -32,6 +33,7 @@ Shader "Fetih/RiverWater"
                 half4 _SkyColor;
                 float _FlowSpeed;
                 float _IsLake;
+                float _IsSalt;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
@@ -61,46 +63,49 @@ Shader "Fetih/RiverWater"
                 float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 Light mainLight = GetMainLight();
                 float3 L = normalize(mainLight.direction);
+                float3 R = reflect(-V, N);
+                half3 envRefl = GlossyEnvironmentReflection(R, 0.12, 1.0);
+                half3 skyRefl = lerp(_SkyColor.rgb, envRefl, 0.58);
 
-                float fres = 0.05 + 0.95 * pow(1.0 - saturate(dot(N, V)), 4.2);
-                half3 col = lerp(_RiverColor.rgb, _SkyColor.rgb, fres * 0.55);
-                float nh = saturate(dot(N, normalize(L + V)));
-                col += mainLight.color * pow(nh, 220.0) * 1.1;
+                float rad = length(IN.uv * 2.0 - 1.0);
+                float shoreNoise = (nt.x + nt.y) * 0.08;
+                float fres = 0.06 + 0.94 * pow(1.0 - saturate(dot(N, V)), 4.0);
 
-                // Crisp lake shorelines + soft river bank feathering
-                float edge = _IsLake > 0.5
-                    ? 1.0 - smoothstep(0.84, 1.0, length(IN.uv * 2.0 - 1.0))
-                    : smoothstep(0.0, 0.34, IN.uv.x) * smoothstep(1.0, 0.66, IN.uv.x);
+                half3 col;
+                float alpha;
+                if (_IsSalt > 0.5)
+                {
+                    // Gerçek Tuz Gölü: ortada sığ turkuaz-gümüş mineral su -> kıyıda parlayan beyaz tuz kabuğu!
+                    float saltCrust = smoothstep(0.45, 0.90, rad + shoreNoise * 1.6);
+                    half3 shallowBrine = half3(0.44, 0.62, 0.65);
+                    half3 saltWhite    = half3(0.88, 0.87, 0.84);
+                    half3 baseCol = lerp(shallowBrine, saltWhite, saltCrust);
+                    float ndl = saturate(dot(N, L)) * 0.25 + 0.78;
+                    col = lerp(baseCol * ndl, skyRefl, fres * (0.48 - saltCrust * 0.32));
+                    float nh = saturate(dot(N, normalize(L + V)));
+                    col += mainLight.color * (pow(nh, 180.0) * 0.85 + pow(nh, 28.0) * 0.12 * saltCrust);
+                    float edge = 1.0 - smoothstep(0.76, 1.0, rad + shoreNoise);
+                    alpha = saturate(edge * 0.92);
+                }
+                else
+                {
+                    // Gerçek göl / nehir: kıyıya yaklaştıkça sığlaşan turkuaz geçiş + yumuşak kenar!
+                    float shallow = _IsLake > 0.5 ? smoothstep(0.55, 0.92, rad + shoreNoise) : 0.0;
+                    half3 baseCol = lerp(_RiverColor.rgb, half3(0.14, 0.42, 0.44), shallow * 0.55);
+                    col = lerp(baseCol, skyRefl, fres * 0.58);
+                    float nh = saturate(dot(N, normalize(L + V)));
+                    col += mainLight.color * pow(nh, 220.0) * 1.1;
+
+                    float edge = _IsLake > 0.5
+                        ? 1.0 - smoothstep(0.78, 1.0, rad + shoreNoise)
+                        : smoothstep(0.0, 0.34, IN.uv.x) * smoothstep(1.0, 0.66, IN.uv.x);
+                    alpha = _RiverColor.a * edge;
+                }
 
                 col = MixFog(col, IN.fogCoord);
-                return half4(col, _RiverColor.a * edge);
+                return half4(col, alpha);
             }
             ENDHLSL
-        }
-    }
-
-    SubShader
-    {
-        Tags { "RenderType"="Transparent" "Queue"="Transparent-10" }
-        Blend SrcAlpha OneMinusSrcAlpha
-        ZWrite Off
-        Offset -2, -2
-        Pass
-        {
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include "UnityCG.cginc"
-            fixed4 _RiverColor;
-            float _IsLake;
-            struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
-            v2f vert(appdata v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.uv; return o; }
-            fixed4 frag(v2f i) : SV_Target {
-                float edge = _IsLake > 0.5 ? 1.0 - smoothstep(0.65, 1.0, length(i.uv*2.0 - 1.0)) : smoothstep(0.0, 0.26, i.uv.x) * smoothstep(1.0, 0.74, i.uv.x);
-                return fixed4(_RiverColor.rgb, _RiverColor.a * edge);
-            }
-            ENDCG
         }
     }
 }
