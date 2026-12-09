@@ -170,12 +170,12 @@ namespace Fetih.EditorTools
                 roofTile       = MakeMat("Arch_RoofTile",   new Color(0.56f, 0.42f, 0.34f), 0.08f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.35f),
                 roofTileDark   = MakeMat("Arch_RoofDark",   new Color(0.41f, 0.33f, 0.28f), 0.08f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.35f),
                 roofSlate      = MakeMat("Arch_RoofSlate",  new Color(0.48f, 0.46f, 0.42f), 0.09f, 0f, roofTex,   new Vector2(1.4f, 1.4f), null, roofNor, 1.25f),
-                leadDome       = MakeMat("Arch_LeadDome",   new Color(0.39f, 0.44f, 0.48f), 0.24f, 0.22f),
-                marble         = MakeMat("Arch_Marble",     new Color(0.84f, 0.81f, 0.75f), 0.24f, 0f, plasterTex, new Vector2(1f, 1f), null, plasterNor, 0.4f),
-                gold           = MakeMat("Arch_Gold",       new Color(0.82f, 0.64f, 0.22f), 0.68f, 0.82f),
-                hagiaBrick     = MakeMat("Arch_Hagia",      new Color(0.74f, 0.50f, 0.40f), 0.08f, 0f, byzTex,    new Vector2(2.0f, 2.0f), null, byzNor, 1.1f),
-                wood           = MakeMat("Arch_Wood",       new Color(0.40f, 0.29f, 0.20f), 0.08f, 0f, barkTex,   new Vector2(1f, 1f), null, barkNor, 0.9f),
-                turquoise      = MakeMat("Arch_Turquoise",  new Color(0.14f, 0.45f, 0.39f), 0.30f, 0.08f),
+                leadDome       = MakeMat("Arch_LeadDome",   new Color(0.36f, 0.40f, 0.43f), 0.16f, 0.14f, plasterTex, new Vector2(2f, 2f), null, plasterNor, 0.50f),
+                marble         = MakeMat("Arch_Marble",     new Color(0.93f, 0.91f, 0.86f), 0.20f, 0f, plasterTex, new Vector2(1.4f, 1.4f), null, plasterNor, 0.35f),
+                gold           = MakeMat("Arch_Gold",       new Color(0.78f, 0.62f, 0.22f), 0.62f, 0.78f),
+                hagiaBrick     = MakeMat("Arch_Hagia",      new Color(0.70f, 0.49f, 0.39f), 0.08f, 0f, byzTex,    new Vector2(2.4f, 2.4f), null, byzNor, 1.15f),
+                wood           = MakeMat("Arch_Wood",       new Color(0.36f, 0.26f, 0.18f), 0.08f, 0f, barkTex,   new Vector2(1f, 1f), null, barkNor, 0.9f),
+                turquoise      = MakeMat("Arch_Turquoise",  new Color(0.16f, 0.38f, 0.34f), 0.22f, 0.06f, plasterTex, new Vector2(2f, 2f), null, plasterNor, 0.55f),
                 plaster        = MakeMat("Arch_Plaster",    new Color(0.82f, 0.78f, 0.70f), 0.05f, 0f, plasterTex, new Vector2(1.5f, 1.5f), null, plasterNor, 0.85f),
                 plasterWarm    = MakeMat("Arch_PlasterWarm",new Color(0.75f, 0.67f, 0.56f), 0.05f, 0f, plasterTex, new Vector2(1.5f, 1.5f), null, plasterNor, 0.85f),
                 cobblePlaza    = MakeMat("Arch_CobblePlaza",new Color(0.74f, 0.70f, 0.62f), 0.06f, 0f, cobbleTex,  new Vector2(6f, 6f), null, cobbleNor, 1.15f),
@@ -638,10 +638,12 @@ namespace Fetih.EditorTools
 
         public static void AddWavingBanner(Transform parent, Vector3 pos, float poleH, float scale, Material bannerMat, Material goldMat)
         {
+            scale *= 0.68f;
+            poleH *= 0.80f;
             AddPart(PrimitiveType.Cylinder, "FlagPole", parent, pos + Vector3.up * (poleH * 0.5f),
-                new Vector3(0.16f * scale, poleH * 0.5f, 0.16f * scale), goldMat);
+                new Vector3(0.14f * scale, poleH * 0.5f, 0.14f * scale), goldMat);
             AddPart(PrimitiveType.Sphere, "FlagFinial", parent, pos + Vector3.up * (poleH + 0.16f * scale),
-                Vector3.one * (0.34f * scale), goldMat);
+                Vector3.one * (0.30f * scale), goldMat);
             var cloth = new GameObject("FlagCloth");
             cloth.transform.SetParent(parent, false);
             cloth.transform.localPosition = pos + Vector3.up * (poleH - 1.15f * scale);
@@ -650,6 +652,112 @@ namespace Fetih.EditorTools
             var mr = cloth.AddComponent<MeshRenderer>();
             mr.sharedMaterial = bannerMat;
             mr.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // ---- Çok Katlı, Köşe Burçlu, Mazgallı / Kırma Çatılı Tarihî Saray & İç Kale (SIFIR düz küp!) ----
+        private static void AddCitadelKeep(Transform p, string name, Vector3 pos, Vector3 size, Material wallMat, Material trimMat, Material roofMat, Material darkMat, bool pitchedRoof)
+        {
+            var g = new GameObject(name).transform;
+            g.SetParent(p, false);
+            g.localPosition = pos;
+            float w = size.x, h = size.y, d = size.z;
+
+            // Şevli taş temel + ana kale gövdesi + üst taş silme kornişi
+            AddPart(PrimitiveType.Cube, "KeepPlinth", g, new Vector3(0f, 0.35f, 0f), new Vector3(w * 1.07f, 1.0f, d * 1.07f), trimMat);
+            AddPart(PrimitiveType.Cube, "KeepBody",   g, new Vector3(0f, h * 0.5f, 0f), new Vector3(w, h, d), wallMat);
+            AddPart(PrimitiveType.Cube, "KeepCornice",g, new Vector3(0f, h + 0.08f, 0f), new Vector3(w * 1.06f, 0.22f, d * 1.06f), trimMat);
+
+            // 4 cephede koyu gömülü kemerli pencere sıraları
+            for (int row = 0; row < 2; row++)
+            {
+                float wy = h * (0.44f + row * 0.28f);
+                for (int wx = -1; wx <= 1; wx++)
+                {
+                    AddPart(PrimitiveType.Cube, "WinS", g, new Vector3(wx * w * 0.26f, wy, -d * 0.505f), new Vector3(w * 0.11f, h * 0.14f, 0.08f), darkMat);
+                    AddPart(PrimitiveType.Cube, "WinN", g, new Vector3(wx * w * 0.26f, wy,  d * 0.505f), new Vector3(w * 0.11f, h * 0.14f, 0.08f), darkMat);
+                }
+                for (int wz = -1; wz <= 1; wz += 2)
+                {
+                    AddPart(PrimitiveType.Cube, "WinE", g, new Vector3( w * 0.505f, wy, wz * d * 0.22f), new Vector3(0.08f, h * 0.14f, d * 0.12f), darkMat);
+                    AddPart(PrimitiveType.Cube, "WinW", g, new Vector3(-w * 0.505f, wy, wz * d * 0.22f), new Vector3(0.08f, h * 0.14f, d * 0.12f), darkMat);
+                }
+            }
+
+            // 4 köşede taş köşe kulesi (bartizan)
+            float tw = Mathf.Clamp(Mathf.Min(w, d) * 0.22f, 0.72f, 1.15f);
+            for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
+            {
+                Vector3 tp = new Vector3(sx * (w * 0.48f), h * 0.56f, sz * (d * 0.48f));
+                AddPart(PrimitiveType.Cube, "CornerTurret", g, tp, new Vector3(tw, h * 1.12f, tw), trimMat);
+                if (pitchedRoof && roofMat != null)
+                    AddCone(g.gameObject, "TurretCap", roofMat, 0.04f, tw * 0.72f, tw * 1.1f, 4, new Vector3(tp.x, h * 1.12f + tw * 0.52f, tp.z));
+                else
+                    AddPart(PrimitiveType.Cube, "TurretCrown", g, new Vector3(tp.x, h * 1.14f, tp.z), new Vector3(tw * 1.14f, 0.20f, tw * 1.14f), wallMat);
+            }
+
+            if (pitchedRoof && roofMat != null)
+            {
+                // Gerçek kırma çatı (4-kenarlı konik çatı pramidimsi)
+                AddCone(g.gameObject, "PalaceHipRoof", roofMat, Mathf.Min(w, d) * 0.22f, Mathf.Max(w, d) * 0.72f, h * 0.34f, 4, new Vector3(0f, h + h * 0.17f + 0.12f, 0f)).transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            }
+            else
+            {
+                // İnce taş siper duvarı + mazgallar + geri çekilmiş iç çatı avlusu
+                AddPart(PrimitiveType.Cube, "RoofDeck", g, new Vector3(0f, h + 0.16f, 0f), new Vector3(w * 0.90f, 0.10f, d * 0.90f), darkMat);
+                int mxCount = 5;
+                for (int i = 0; i < mxCount; i++)
+                {
+                    float t = -0.38f + (0.76f * i) / (mxCount - 1);
+                    AddPart(PrimitiveType.Cube, "KeepMerlonS", g, new Vector3(t * w, h + 0.36f, -d * 0.48f), new Vector3(w * 0.11f, 0.38f, 0.28f), wallMat);
+                    AddPart(PrimitiveType.Cube, "KeepMerlonN", g, new Vector3(t * w, h + 0.36f,  d * 0.48f), new Vector3(w * 0.11f, 0.38f, 0.28f), wallMat);
+                    AddPart(PrimitiveType.Cube, "KeepMerlonE", g, new Vector3( w * 0.48f, h + 0.36f, t * d), new Vector3(0.28f, 0.38f, d * 0.11f), wallMat);
+                    AddPart(PrimitiveType.Cube, "KeepMerlonW", g, new Vector3(-w * 0.48f, h + 0.36f, t * d), new Vector3(0.28f, 0.38f, d * 0.11f), wallMat);
+                }
+            }
+        }
+
+        private static Mesh GetOrCreateGablePrismMesh()
+        {
+            string dir = $"{GenDir}/Meshes";
+            Directory.CreateDirectory(dir);
+            string path = $"{dir}/PedimentPrism_v2.asset";
+            Mesh m = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (m != null) return m;
+            m = new Mesh { name = "PedimentPrism" };
+            Vector3[] v = {
+                new(-0.5f, 0f, -0.5f), new( 0.5f, 0f, -0.5f), new( 0.5f, 0f,  0.5f), new(-0.5f, 0f,  0.5f),
+                new(-0.5f, 1f,  0.0f), new( 0.5f, 1f,  0.0f)
+            };
+            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            void Q(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 hint)
+            {
+                int i = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+                uvs.Add(new(0,0)); uvs.Add(new(1,0)); uvs.Add(new(1,1)); uvs.Add(new(0,1));
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), hint) >= 0f)
+                { tris.Add(i); tris.Add(i+1); tris.Add(i+2); tris.Add(i); tris.Add(i+2); tris.Add(i+3); }
+                else
+                { tris.Add(i); tris.Add(i+2); tris.Add(i+1); tris.Add(i); tris.Add(i+3); tris.Add(i+2); }
+            }
+            void T(Vector3 a, Vector3 b, Vector3 c, Vector3 hint)
+            {
+                int i = verts.Count;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                uvs.Add(new(0,0)); uvs.Add(new(1,0)); uvs.Add(new(0.5f,1));
+                if (Vector3.Dot(Vector3.Cross(b - a, c - a), hint) >= 0f)
+                { tris.Add(i); tris.Add(i+1); tris.Add(i+2); }
+                else
+                { tris.Add(i); tris.Add(i+2); tris.Add(i+1); }
+            }
+            Q(v[0], v[1], v[5], v[4], new Vector3(0, 1, -1)); // South roof slope
+            Q(v[2], v[3], v[4], v[5], new Vector3(0, 1,  1)); // North roof slope
+            T(v[3], v[0], v[4], Vector3.left);                // West triangular pediment
+            T(v[1], v[2], v[5], Vector3.right);               // East triangular pediment
+            Q(v[0], v[3], v[2], v[1], Vector3.down);          // Bottom soffit
+            m.SetVertices(verts); m.SetUVs(0, uvs); m.SetTriangles(tris, 0);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            AssetDatabase.CreateAsset(m, path);
+            return m;
         }
 
         // ============================================================
@@ -690,8 +798,8 @@ namespace Fetih.EditorTools
             else if (c.archStyle == "ottoman") BuildOttomanMetropolis(slot, m, bannerMat, isMajor, rng, plazaRx, plazaRz);
             else                               BuildFortressMetropolis(slot, m, bannerMat, c.archStyle == "byzantine", isMajor, rng, plazaRx, plazaRz);
 
-            // HER ŞEHRİN ETRAFINDA DENİZ + GÖL + EĞİM KONTROLLÜ ORGANİK DIŞ MAHALLELER (VAROŞLAR)!
-            ScatterOuterSuburbs(slot, plazaRx + 2.5f, plazaRx + (isMajor ? 14.5f : 10.5f), isMajor ? 52 : 32, m, rng, terrain, isDryLandSafe);
+            // HER ŞEHRİN ETRAFINDA DENİZ + GÖL + NEHİR + EĞİM KONTROLLÜ YOĞUN VAROŞ MAHALLELERİ!
+            ScatterOuterSuburbs(slot, plazaRx + 1.8f, plazaRx + (isMajor ? 14.5f : 10.5f), isMajor ? 82 : 48, m, rng, terrain, isDryLandSafe);
 
             if (c.isPort) AddHarborDistrict(slot, plazaRz + 0.5f, m, terrain);
         }
@@ -756,37 +864,76 @@ namespace Fetih.EditorTools
 
                 if (i == gate1 || i == gate2)
                 {
-                    // İkiz Kuleli Anıtsal Şehir Kapısı (-5.5m derin taş temelli — yamaçta asla havada kalmaz!)
+                    // İkiz Kuleli Gerçekçi Kemerli Şehir Kapısı (-5.5m derin taş temelli!)
                     var gate = new GameObject("CityGatehouse").transform;
                     gate.SetParent(p, false);
                     gate.localPosition = mid;
                     gate.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                    AddPart(PrimitiveType.Cube, "GateArchTop", gate, new Vector3(0, h * 0.85f, 0), new Vector3(len + 0.4f, h * 0.55f, 1.85f), wallMat);
-                    AddPart(PrimitiveType.Cube, "GateDoorWood", gate, new Vector3(0, h * 0.32f, 0), new Vector3(2.2f, h * 0.7f, 0.35f), woodMat);
-                    AddPart(PrimitiveType.Cube, "GateTowerL", gate, new Vector3(-len * 0.32f, h * 0.65f - 2.6f, 0), new Vector3(2.1f, h * 1.55f + 5.2f, 2.3f), towerMat);
-                    AddPart(PrimitiveType.Cube, "GateTowerR", gate, new Vector3( len * 0.32f, h * 0.65f - 2.6f, 0), new Vector3(2.1f, h * 1.55f + 5.2f, 2.3f), towerMat);
+                    AddPart(PrimitiveType.Cube, "GateArchTop",  gate, new Vector3(0, h * 0.82f, 0), new Vector3(len + 0.3f, h * 0.48f, 1.35f), wallMat);
+                    AddPart(PrimitiveType.Cube, "GateArchL",    gate, new Vector3(-len * 0.26f, h * 0.32f - 2.6f, 0), new Vector3(len * 0.32f, h * 0.72f + 5.2f, 1.35f), wallMat);
+                    AddPart(PrimitiveType.Cube, "GateArchR",    gate, new Vector3( len * 0.26f, h * 0.32f - 2.6f, 0), new Vector3(len * 0.32f, h * 0.72f + 5.2f, 1.35f), wallMat);
+                    AddPart(PrimitiveType.Cube, "GateDoorWood", gate, new Vector3(0, h * 0.30f, 0), new Vector3(1.65f, h * 0.66f, 0.32f), woodMat);
+                    AddPart(PrimitiveType.Cube, "GateTowerL",   gate, new Vector3(-len * 0.36f, h * 0.62f - 2.6f, 0), new Vector3(1.55f, h * 1.48f + 5.2f, 1.75f), towerMat);
+                    AddPart(PrimitiveType.Cube, "GateTowerR",   gate, new Vector3( len * 0.36f, h * 0.62f - 2.6f, 0), new Vector3(1.55f, h * 1.48f + 5.2f, 1.75f), towerMat);
+                    AddPart(PrimitiveType.Cube, "GateCollarL",  gate, new Vector3(-len * 0.36f, h * 1.34f, 0), new Vector3(1.75f, 0.22f, 1.95f), wallMat);
+                    AddPart(PrimitiveType.Cube, "GateCollarR",  gate, new Vector3( len * 0.36f, h * 1.34f, 0), new Vector3(1.75f, 0.22f, 1.95f), wallMat);
                 }
                 else
                 {
-                    var seg = AddPart(PrimitiveType.Cube, "WallSeg", p, mid + Vector3.up * (h * 0.5f - 2.75f), new Vector3(len + 0.6f, h + 5.5f, 1.05f), wallMat);
+                    // Gerçekçi ince kale suru + şevli taş temel eteği (talus) + yürüme yolu silmesi + 9 ince mazgal!
+                    var seg = AddPart(PrimitiveType.Cube, "WallSeg", p, mid + Vector3.up * (h * 0.5f - 2.75f), new Vector3(len + 0.45f, h + 5.5f, 0.68f), wallMat);
                     seg.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                    for (int k = -2; k <= 2; k++)
-                        AddPart(PrimitiveType.Cube, "Merlon", seg.transform, new Vector3(k * 0.19f, 0.53f, 0f), new Vector3(0.11f, 0.06f, 1.08f), wallMat);
+                    // Şevli alt taş destek (suru zemine organik olarak kenetler!)
+                    var talus = AddPart(PrimitiveType.Cube, "WallTalus", p, mid + Vector3.up * (-2.35f), new Vector3(len + 0.50f, 5.4f, 1.15f), towerMat);
+                    talus.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    // Taş korkuluk silmesi + 9 ince tarihî mazgal (büyük LEGO küplerine son!)
+                    AddPart(PrimitiveType.Cube, "ParapetTrim", seg.transform, new Vector3(0f, 0.495f, 0f), new Vector3(1.01f, 0.025f, 1.24f), towerMat);
+                    for (int k = -4; k <= 4; k++)
+                        AddPart(PrimitiveType.Cube, "Merlon", seg.transform, new Vector3(k * 0.105f, 0.522f, 0f), new Vector3(0.055f, 0.038f, 1.06f), wallMat);
                 }
 
-                // Köşe burçları (-5.5m derin taş temelli + otantik alçak kurşun/arduvaz kule başlığı!)
+                // İnce, zarif çok katmanlı köşe burçları (taş bilezikli + gerçekçi orantılı!)
                 if (i % 2 == 0)
                 {
-                    AddCone(p.gameObject, "WallBastion", towerMat, 1.05f, 1.25f, h * 1.48f + 5.5f, 8, p0 + Vector3.up * (h * 0.72f - 2.75f));
+                    AddCone(p.gameObject, "WallBastion", towerMat, 0.86f, 1.04f, h * 1.42f + 5.5f, 10, p0 + Vector3.up * (h * 0.70f - 2.75f));
+                    AddCone(p.gameObject, "BastionCollar", wallMat, 1.02f, 0.92f, 0.26f, 10, p0 + Vector3.up * (h * 1.38f));
                     if (pointedRoofs)
-                        AddCone(p.gameObject, "BastionLeadCap", towerMat, 0.08f, 1.22f, h * 0.42f, 8, p0 + Vector3.up * (h * 1.65f));
+                        AddCone(p.gameObject, "BastionLeadCap", towerMat, 0.06f, 0.96f, h * 0.34f, 10, p0 + Vector3.up * (h * 1.62f));
                 }
                 else
                 {
-                    var sq = AddPart(PrimitiveType.Cube, "SquareBastion", p, p0 + Vector3.up * (h * 0.68f - 2.75f), new Vector3(2.0f, h * 1.42f + 5.5f, 2.0f), towerMat);
+                    var sq = AddPart(PrimitiveType.Cube, "SquareBastion", p, p0 + Vector3.up * (h * 0.66f - 2.75f), new Vector3(1.52f, h * 1.36f + 5.5f, 1.52f), towerMat);
                     sq.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    var col = AddPart(PrimitiveType.Cube, "SquareCollar", p, p0 + Vector3.up * (h * 1.32f), new Vector3(1.74f, 0.22f, 1.74f), wallMat);
+                    col.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
                 }
             }
+        }
+
+        // ---- Gerçek Dilimli & Pencereli Kasnaklı Osmanlı/Bizans Kurşun Kubbesi (SIFIR plastik mavi top!) ----
+        private static void AddRibbedDome(Transform p, Vector3 basePos, float radius, float height, Material drumMat, Material domeMat, Material trimMat = null)
+        {
+            var g = new GameObject("RibbedDome").transform;
+            g.SetParent(p, false);
+            g.localPosition = basePos;
+            // 16-gen taş kasnak + taş silme bileziği
+            float drumH = height * 0.34f;
+            AddCone(g.gameObject, "Drum", drumMat, radius * 0.98f, radius * 1.02f, drumH, 16, new Vector3(0f, drumH * 0.5f, 0f));
+            AddCone(g.gameObject, "Cornice", trimMat != null ? trimMat : drumMat, radius * 1.06f, radius * 1.06f, 0.14f, 16, new Vector3(0f, drumH, 0f));
+            // Kasnak çevresinde koyu kemerli aydınlatma pencereleri
+            for (int w = 0; w < 8; w++)
+            {
+                float a = w * (Mathf.PI * 0.25f);
+                var win = AddPart(PrimitiveType.Cube, "DrumWin", g, new Vector3(Mathf.Cos(a) * radius * 0.98f, drumH * 0.52f, Mathf.Sin(a) * radius * 0.98f),
+                    new Vector3(radius * 0.24f, drumH * 0.52f, 0.12f), drumMat);
+                win.transform.localRotation = Quaternion.Euler(0f, -a * Mathf.Rad2Deg + 90f, 0f);
+            }
+            // 3 kademeli dilimli kurşun kubbe (gerçek mimari profil!)
+            float y0 = drumH + 0.04f;
+            float domeH = height * 0.66f;
+            AddCone(g.gameObject, "DomeLow",  domeMat, radius * 0.80f, radius * 0.98f, domeH * 0.44f, 16, new Vector3(0f, y0 + domeH * 0.22f, 0f));
+            AddCone(g.gameObject, "DomeMid",  domeMat, radius * 0.44f, radius * 0.80f, domeH * 0.36f, 16, new Vector3(0f, y0 + domeH * 0.62f, 0f));
+            AddCone(g.gameObject, "DomeTop",  domeMat, radius * 0.06f, radius * 0.44f, domeH * 0.22f, 16, new Vector3(0f, y0 + domeH * 0.91f, 0f));
         }
 
         // ---- Kapalı Çarşı (Bedesten) & Hamam ----
@@ -794,9 +941,9 @@ namespace Fetih.EditorTools
         {
             var bz = new GameObject("BedestenBazaar").transform;
             bz.SetParent(p, false); bz.localPosition = pos;
-            AddPart(PrimitiveType.Cube, "BazaarHall", bz, new Vector3(0, 0.9f, 0), new Vector3(5.6f, 2.6f, 3.8f), stoneMat);
+            AddPart(PrimitiveType.Cube, "BazaarHall", bz, new Vector3(0, 0.7f, 0), new Vector3(5.6f, 2.8f, 3.8f), stoneMat);
             for (int ix = -1; ix <= 1; ix++) for (int iz = -1; iz <= 1; iz += 2)
-                AddPart(PrimitiveType.Sphere, "BazaarDome", bz, new Vector3(ix * 1.65f, 2.25f, iz * 0.9f), new Vector3(1.55f, 1.05f, 1.55f), m.leadDome);
+                AddRibbedDome(bz, new Vector3(ix * 1.65f, 2.05f, iz * 0.90f), 0.72f, 0.82f, stoneMat, m.leadDome);
         }
 
         private static void AddHarborDistrict(Transform p, float distZ, ArchMaterials m, Terrain terrain)
@@ -862,21 +1009,22 @@ namespace Fetih.EditorTools
             AddPart(PrimitiveType.Cube, "WarehouseRoof", harbor, new Vector3(-3.8f, 2.25f, 2.2f), new Vector3(3.7f, 0.42f, 2.4f), m.roofTileDark);
         }
 
-        // ---- Sur İçi Yoğun Mahalleler + Sur Dışı Varoşlar (5 FARKLI MEDENİYETE ÖZGÜ 2K PBR MİMARİ!) ----
+        // ---- Sur İçi Yoğun Mahalleler + Sur Dışı Varoşlar (2x DAHA YOĞUN, GERÇEKÇİ ÖLÇEKLİ 5 MEDENİYET MİMARİSİ!) ----
         private static void ScatterUrbanDistrict(Transform p, int count, float rx, float rz, ArchMaterials m, System.Random rng, Vector3[] avoid, float avoidR, bool easternStyle = false)
         {
             FetihMedievalKit.EnsureReady();
-            for (int i = 0; i < count; i++)
+            int denseCount = Mathf.RoundToInt(count * 2.05f);
+            for (int i = 0; i < denseCount; i++)
             {
                 float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-                float r = 0.22f + Mathf.Sqrt((float)rng.NextDouble()) * 0.70f;
+                float r = 0.16f + Mathf.Sqrt((float)rng.NextDouble()) * 0.74f;
                 Vector3 pos = new Vector3(Mathf.Cos(a) * rx * r, 0f, Mathf.Sin(a) * rz * r);
-                if (Mathf.Abs(pos.z) < 1.45f && Mathf.Abs(pos.x) > 3.8f) continue;
+                if (Mathf.Abs(pos.z) < 1.05f && Mathf.Abs(pos.x) > 3.5f) continue;
                 bool bad = false;
                 foreach (var av in avoid) if (Vector3.Distance(pos, av) < avoidR) { bad = true; break; }
                 if (bad) continue;
 
-                float streetYaw = ((i % 4) * 90f) + (float)(rng.NextDouble() * 14.0 - 7.0);
+                float streetYaw = ((i % 4) * 90f) + (float)(rng.NextDouble() * 12.0 - 6.0);
                 FetihMedievalKit.SpawnCivHouse(p, pos, streetYaw, _activeCiv, false, rng);
             }
         }
@@ -949,22 +1097,20 @@ namespace Fetih.EditorTools
             // Üç Katlı Büyük Theodosius Kara & Deniz Surları (dev imparatorluk başkenti!)
             BuildOrganicFortressWalls(p, 17.8f, 14.2f, 3.2f, 18, m.byzWall, m.stoneDark, true, 1453, m.wood);
             BuildOrganicFortressWalls(p, 14.8f, 11.8f, 4.4f, 16, m.byzWall, m.byzWall, false, 1453, m.wood);
-            // Altın Kapı (mermer)
-            AddPart(PrimitiveType.Cube, "GoldenGate", p, new Vector3(-16.5f, 2.6f, -3.2f), new Vector3(2.6f, 5.6f, 3.6f), m.marble);
-            AddPart(PrimitiveType.Cube, "GoldenGateTrim", p, new Vector3(-16.5f, 5.5f, -3.2f), new Vector3(2.8f, 0.35f, 3.8f), m.gold);
+            // Altın Kapı (çift mermer kuleli zafer takı — düz kutu değil!)
+            AddCitadelKeep(p, "GoldenGate", new Vector3(-16.5f, 0f, -3.2f), new Vector3(2.8f, 4.8f, 3.8f), m.marble, m.ashlar, null, m.wood, false);
 
-            // AYASOFYA
+            // AYASOFYA (gerçek pencereli taş kasnak + dilimli kurşun kubbe + yarım kubbeler + payandalar!)
             var hs = new GameObject("HagiaSophia").transform;
             hs.SetParent(p, false); hs.localPosition = new Vector3(5.2f, 0f, 1.4f);
-            AddPart(PrimitiveType.Cube, "Nave", hs, new Vector3(0, 2.2f, 0), new Vector3(7.2f, 5.2f, 6.2f), m.hagiaBrick);
-            AddPart(PrimitiveType.Cylinder, "Drum", hs, new Vector3(0, 5.2f, 0), new Vector3(4.9f, 0.9f, 4.9f), m.hagiaBrick);
-            AddPart(PrimitiveType.Sphere, "GreatDome", hs, new Vector3(0, 5.95f, 0), new Vector3(5.0f, 3.1f, 5.0f), m.leadDome);
-            AddPart(PrimitiveType.Sphere, "HalfDomeE", hs, new Vector3(2.7f, 4.4f, 0), new Vector3(3.6f, 2.6f, 4.1f), m.leadDome);
-            AddPart(PrimitiveType.Sphere, "HalfDomeW", hs, new Vector3(-2.7f, 4.4f, 0), new Vector3(3.6f, 2.6f, 4.1f), m.leadDome);
+            AddPart(PrimitiveType.Cube, "Nave", hs, new Vector3(0, 2.0f, 0), new Vector3(7.2f, 4.8f, 6.2f), m.hagiaBrick);
+            AddRibbedDome(hs, new Vector3(0f, 4.35f, 0f), 2.55f, 3.15f, m.hagiaBrick, m.leadDome, m.marble);
+            AddRibbedDome(hs, new Vector3( 2.65f, 3.65f, 0f), 1.65f, 1.95f, m.hagiaBrick, m.leadDome);
+            AddRibbedDome(hs, new Vector3(-2.65f, 3.65f, 0f), 1.65f, 1.95f, m.hagiaBrick, m.leadDome);
             for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
-                AddPart(PrimitiveType.Cube, "Buttress", hs, new Vector3(sx * 2.4f, 2.8f, sz * 2.9f), new Vector3(1.3f, 5.6f, 1.1f), m.hagiaBrick);
-            AddPart(PrimitiveType.Cube, "CrossV", hs, new Vector3(0, 8.0f, 0), new Vector3(0.18f, 1.1f, 0.18f), m.gold);
-            AddPart(PrimitiveType.Cube, "CrossH", hs, new Vector3(0, 8.3f, 0), new Vector3(0.65f, 0.18f, 0.18f), m.gold);
+                AddPart(PrimitiveType.Cube, "Buttress", hs, new Vector3(sx * 2.5f, 2.6f, sz * 2.9f), new Vector3(1.2f, 5.2f, 1.0f), m.hagiaBrick);
+            AddPart(PrimitiveType.Cube, "CrossV", hs, new Vector3(0, 7.95f, 0), new Vector3(0.16f, 1.0f, 0.16f), m.gold);
+            AddPart(PrimitiveType.Cube, "CrossH", hs, new Vector3(0, 8.22f, 0), new Vector3(0.58f, 0.16f, 0.16f), m.gold);
 
             // Hipodrom + Dikilitaş + Valens Su Kemeri + Büyük Çarşı
             AddPart(PrimitiveType.Cube, "Hippodrome", p, new Vector3(1.8f, 0.5f, -5.8f), new Vector3(8.4f, 1.1f, 2.8f), m.stoneDark);
@@ -975,8 +1121,7 @@ namespace Fetih.EditorTools
             BuildBedestenAndHamam(p, new Vector3(-5.2f, 0f, -2.5f), m, m.byzWall);
 
             ScatterUrbanDistrict(p, 78, 13.6f, 10.8f, m, rng, new[] { new Vector3(5.2f, 0, 1.4f), new Vector3(1.8f, 0, -5.8f), new Vector3(-5.2f, 0, -2.5f) }, 4.6f);
-            AddWavingBanner(p, new Vector3(-14.2f, 4.8f, 0f), 7.2f, 1.35f, banner, m.gold);
-            AddWavingBanner(p, new Vector3(5.2f, 7.2f, 1.4f), 5.6f, 1.15f, banner, m.gold);
+            AddWavingBanner(p, new Vector3(-13.8f, 4.8f, 0f), 5.4f, 0.92f, banner, m.gold);
         }
 
         private static void BuildEdirne(Transform p, ArchMaterials m, Material banner, System.Random rng)
@@ -984,12 +1129,12 @@ namespace Fetih.EditorTools
             // Osmanlı Başkenti Edirne: İç Kale + Üç Şerefeli Cami + Eski Cami + Edirne Sarayı + Bedesten + 75 Ev!
             BuildOrganicFortressWalls(p, 15.2f, 12.6f, 2.8f, 14, m.ashlar, m.stoneDark, false, 1361, m.wood);
             BuildMosque(p, new Vector3(0.8f, 0f, 1.2f), 1.42f, 4, m, m.ashlar);
-            // Eski Cami (9 kubbeli)
+            // Eski Cami (9 dilimli kubbeli)
             for (int ix = -1; ix <= 1; ix++) for (int iz = -1; iz <= 1; iz++)
-                AddPart(PrimitiveType.Sphere, "OldDome", p, new Vector3(-7.4f + ix * 1.45f, 2.4f, -2.6f + iz * 1.45f), new Vector3(1.38f, 1.1f, 1.38f), m.leadDome);
+                AddRibbedDome(p, new Vector3(-7.4f + ix * 1.45f, 2.35f, -2.6f + iz * 1.45f), 0.66f, 0.76f, m.ashlar, m.leadDome);
             AddPart(PrimitiveType.Cube, "OldMosqueBase", p, new Vector3(-7.4f, 1.0f, -2.6f), new Vector3(4.8f, 2.8f, 4.8f), m.ashlar);
             // Edirne Sarayı + Adalet Kasrı + Bedesten
-            AddPart(PrimitiveType.Cube, "Palace", p, new Vector3(7.6f, 1.3f, 4.6f), new Vector3(5.6f, 3.2f, 3.8f), m.plaster);
+            AddCitadelKeep(p, "Palace", new Vector3(7.6f, 0f, 4.6f), new Vector3(5.2f, 3.2f, 3.8f), m.ashlar, m.stoneDark, m.leadDome, m.wood, true);
             AddCone(p.gameObject, "AdaletTower", m.ashlar, 0.72f, 0.92f, 6.8f, 8, new Vector3(9.6f, 3.2f, 5.6f));
             AddCone(p.gameObject, "AdaletSpire", m.leadDome, 0.04f, 0.88f, 2.2f, 8, new Vector3(9.6f, 7.6f, 5.6f));
             BuildBedestenAndHamam(p, new Vector3(-1.2f, 0f, -6.4f), m, m.ashlar);
@@ -1003,7 +1148,7 @@ namespace Fetih.EditorTools
             // Akkoyunlu Başkenti Amid (Diyarbakır): Devasa Siyah Bazalt Kara Surlar + İç Kale + Ulu Cami + Bedesten!
             BuildOrganicFortressWalls(p, 15.8f, 13.2f, 3.6f, 16, m.basaltDark, m.basaltDark, false, 2121, m.wood);
             BuildMosque(p, new Vector3(0.6f, 0f, 0.8f), 1.25f, 2, m, m.basaltDark);
-            AddPart(PrimitiveType.Cube, "AkkoyunluPalace", p, new Vector3(-6.8f, 1.6f, -3.6f), new Vector3(5.2f, 3.8f, 4.4f), m.basaltDark);
+            AddCitadelKeep(p, "AkkoyunluPalace", new Vector3(-6.8f, 0f, -3.6f), new Vector3(5.0f, 4.0f, 4.2f), m.basaltDark, m.stoneDark, null, m.wood, false);
             BuildBedestenAndHamam(p, new Vector3(6.2f, 0f, -4.2f), m, m.basaltDark);
             ScatterUrbanDistrict(p, 66, 14.2f, 11.8f, m, rng, new[] { new Vector3(0.6f, 0, 0.8f), new Vector3(-6.8f, 0, -3.6f), new Vector3(6.2f, 0, -4.2f) }, 4.2f, true);
             AddWavingBanner(p, new Vector3(-6.8f, 3.8f, -3.6f), 7.8f, 1.40f, banner, m.gold);
@@ -1027,11 +1172,11 @@ namespace Fetih.EditorTools
             BuildOrganicFortressWalls(p, 14.8f, 12.0f, 2.8f, 14, m.ashlar, m.stoneDark, false, 1326, m.wood);
             AddPart(PrimitiveType.Cube, "UluCamiBase", p, new Vector3(-2.6f, 1.1f, 0.5f), new Vector3(6.8f, 3.2f, 5.2f), m.ashlar);
             for (int ix = 0; ix < 4; ix++) for (int iz = 0; iz < 3; iz++)
-                AddPart(PrimitiveType.Sphere, "UluDome", p, new Vector3(-4.9f + ix * 1.55f, 2.8f, -1.1f + iz * 1.55f), new Vector3(1.45f, 1.1f, 1.45f), m.leadDome);
+                AddRibbedDome(p, new Vector3(-4.9f + ix * 1.55f, 2.70f, -1.1f + iz * 1.55f), 0.68f, 0.78f, m.ashlar, m.leadDome);
             AddMinaret(p, new Vector3(1.2f, 0f, 2.8f), 8.2f, m);
             AddMinaret(p, new Vector3(-6.4f, 0f, 2.8f), 8.2f, m);
-            AddCone(p.gameObject, "YesilTurbe", m.turquoise, 1.65f, 1.75f, 3.2f, 8, new Vector3(6.4f, 1.3f, 2.6f));
-            AddPart(PrimitiveType.Sphere, "YesilDome", p, new Vector3(6.4f, 3.0f, 2.6f), new Vector3(3.1f, 2.4f, 3.1f), m.turquoise);
+            AddCone(p.gameObject, "YesilTurbe", m.ashlar, 1.65f, 1.75f, 2.8f, 8, new Vector3(6.4f, 1.2f, 2.6f));
+            AddRibbedDome(p, new Vector3(6.4f, 2.55f, 2.6f), 1.55f, 1.85f, m.ashlar, m.turquoise);
             BuildBedestenAndHamam(p, new Vector3(1.5f, 0f, -5.6f), m, m.ashlar);
             ScatterUrbanDistrict(p, 62, 13.4f, 10.8f, m, rng, new[] { new Vector3(-2.6f, 0, 0.5f), new Vector3(6.4f, 0, 2.6f), new Vector3(1.5f, 0, -5.6f) }, 4.2f);
             AddWavingBanner(p, new Vector3(-2.6f, 3.4f, 0.5f), 7.2f, 1.30f, banner, m.gold);
@@ -1040,7 +1185,7 @@ namespace Fetih.EditorTools
         private static void BuildErzurum(Transform p, ArchMaterials m, Material banner, System.Random rng)
         {
             BuildOrganicFortressWalls(p, 14.0f, 11.4f, 3.0f, 12, m.seljukStone, m.stoneDark, false, 2525, m.wood);
-            AddPart(PrimitiveType.Cube, "MedresePortal", p, new Vector3(0f, 2.0f, 0.5f), new Vector3(5.2f, 4.2f, 5.4f), m.seljukStone);
+            AddCitadelKeep(p, "MedresePortal", new Vector3(0f, 0f, 0.5f), new Vector3(5.0f, 4.0f, 5.2f), m.seljukStone, m.stoneDark, null, m.wood, false);
             AddMinaret(p, new Vector3(-2.0f, 1.8f, 2.9f), 7.6f, m, m.turquoise);
             AddMinaret(p, new Vector3( 2.0f, 1.8f, 2.9f), 7.6f, m, m.turquoise);
             BuildBedestenAndHamam(p, new Vector3(-5.8f, 0f, -4.0f), m, m.seljukStone);
@@ -1051,9 +1196,9 @@ namespace Fetih.EditorTools
         private static void BuildTrabzon(Transform p, ArchMaterials m, Material banner, System.Random rng)
         {
             BuildOrganicFortressWalls(p, 13.4f, 10.6f, 3.2f, 12, m.byzWall, m.stoneDark, true, 6161, m.wood);
-            AddPart(PrimitiveType.Cube, "KomnenosPalace", p, new Vector3(-2.4f, 2.2f, 1.5f), new Vector3(4.6f, 4.8f, 3.6f), m.byzWall);
+            AddCitadelKeep(p, "KomnenosPalace", new Vector3(-2.4f, 0f, 1.5f), new Vector3(4.5f, 4.6f, 3.6f), m.byzWall, m.stoneDark, m.roofTileDark, m.wood, true);
             AddPart(PrimitiveType.Cube, "TrabzonHagia", p, new Vector3(3.4f, 1.4f, -1.6f), new Vector3(3.6f, 3.0f, 4.2f), m.ashlar);
-            AddPart(PrimitiveType.Sphere, "TrabzonDome", p, new Vector3(3.4f, 3.2f, -1.6f), new Vector3(2.4f, 2.0f, 2.4f), m.roofTile);
+            AddRibbedDome(p, new Vector3(3.4f, 2.90f, -1.6f), 1.35f, 1.75f, m.ashlar, m.roofTileDark, m.marble);
             ScatterUrbanDistrict(p, 52, 12.0f, 9.4f, m, rng, new[] { new Vector3(-2.4f, 0, 1.5f), new Vector3(3.4f, 0, -1.6f) }, 3.8f);
             AddWavingBanner(p, new Vector3(-2.4f, 4.6f, 1.5f), 6.8f, 1.25f, banner, m.gold);
         }
@@ -1062,7 +1207,7 @@ namespace Fetih.EditorTools
         {
             BuildOrganicFortressWalls(p, 13.6f, 11.0f, 3.0f, 12, m.seljukStone, m.stoneDark, false, 6565, m.wood);
             AddCone(p.gameObject, "VanRock", m.stoneDark, 4.8f, 6.8f, 3.8f, 10, new Vector3(-3.2f, 1.2f, 1.4f));
-            AddPart(PrimitiveType.Cube, "VanKeep", p, new Vector3(-3.2f, 4.2f, 1.4f), new Vector3(3.6f, 3.4f, 4.8f), m.seljukStone);
+            AddCitadelKeep(p, "VanKeep", new Vector3(-3.2f, 2.8f, 1.4f), new Vector3(3.6f, 3.4f, 4.6f), m.seljukStone, m.stoneDark, null, m.wood, false);
             BuildMosque(p, new Vector3(4.2f, 0f, -1.8f), 1.0f, 1, m, m.seljukStone);
             ScatterUrbanDistrict(p, 48, 12.2f, 9.8f, m, rng, new[] { new Vector3(-3.2f, 0, 1.4f), new Vector3(4.2f, 0, -1.8f) }, 4.6f, true);
             AddWavingBanner(p, new Vector3(-3.2f, 6.0f, 1.4f), 6.5f, 1.30f, banner, m.gold);
@@ -1072,7 +1217,7 @@ namespace Fetih.EditorTools
         {
             BuildOrganicFortressWalls(p, 15.6f, 13.0f, 3.2f, 14, m.seljukStone, m.stoneDark, false, 7979, m.wood);
             AddCone(p.gameObject, "AleppoGlacis", m.seljukStone, 5.4f, 8.2f, 4.2f, 14, new Vector3(-1.5f, 1.4f, 1.2f));
-            AddPart(PrimitiveType.Cube, "AleppoCitadel", p, new Vector3(-1.5f, 4.5f, 1.2f), new Vector3(4.8f, 3.0f, 4.8f), m.seljukStone);
+            AddCitadelKeep(p, "AleppoCitadel", new Vector3(-1.5f, 3.2f, 1.2f), new Vector3(4.8f, 3.2f, 4.8f), m.seljukStone, m.stoneDark, null, m.wood, false);
             BuildMosque(p, new Vector3(6.8f, 0f, -2.5f), 1.1f, 2, m, m.seljukStone);
             BuildBedestenAndHamam(p, new Vector3(-5.8f, 0f, -5.2f), m, m.seljukStone);
             ScatterUrbanDistrict(p, 68, 14.2f, 11.6f, m, rng, new[] { new Vector3(-1.5f, 0, 1.2f), new Vector3(6.8f, 0, -2.5f), new Vector3(-5.8f, 0, -5.2f) }, 5.6f, true);
@@ -1101,22 +1246,37 @@ namespace Fetih.EditorTools
         private static void BuildAthens(Transform p, ArchMaterials m, Material banner, System.Random rng)
         {
             BuildOrganicFortressWalls(p, 12.8f, 10.4f, 2.4f, 12, m.stoneDark, m.stoneDark, false, 447, m.wood);
-            AddCone(p.gameObject, "AcropolisRock", m.stoneDark, 5.2f, 7.0f, 3.8f, 10, new Vector3(-1.2f, 1.1f, 1.0f));
-            AddPart(PrimitiveType.Cube, "ParthenonBase", p, new Vector3(-1.2f, 3.15f, 1.0f), new Vector3(6.2f, 0.5f, 3.4f), m.marble);
+            AddCone(p.gameObject, "AcropolisRock", m.rockOutcrop, 5.2f, 7.0f, 3.8f, 10, new Vector3(-1.2f, 1.1f, 1.0f));
+            // 3 kademeli Pentelik mermer Parthenon + Dorik sütunlar + iç cella + gerçek üçgen alınlıklı Yunan çatısı!
+            AddPart(PrimitiveType.Cube, "Stylobate1", p, new Vector3(-1.2f, 3.08f, 1.0f), new Vector3(6.6f, 0.24f, 3.8f), m.marble);
+            AddPart(PrimitiveType.Cube, "Stylobate2", p, new Vector3(-1.2f, 3.30f, 1.0f), new Vector3(6.2f, 0.24f, 3.4f), m.marble);
+            AddPart(PrimitiveType.Cube, "ParthenonCella", p, new Vector3(-1.2f, 4.45f, 1.0f), new Vector3(4.2f, 2.10f, 2.0f), m.marble);
             for (int i = 0; i < 6; i++)
             {
-                AddPart(PrimitiveType.Cylinder, "ColN", p, new Vector3(-3.7f + i * 1.0f, 4.55f, 2.35f), new Vector3(0.24f, 1.15f, 0.24f), m.marble);
-                AddPart(PrimitiveType.Cylinder, "ColS", p, new Vector3(-3.7f + i * 1.0f, 4.55f, -0.35f), new Vector3(0.24f, 1.15f, 0.24f), m.marble);
+                AddPart(PrimitiveType.Cylinder, "ColN", p, new Vector3(-3.7f + i * 1.0f, 4.50f, 2.42f), new Vector3(0.28f, 1.12f, 0.28f), m.marble);
+                AddPart(PrimitiveType.Cylinder, "ColS", p, new Vector3(-3.7f + i * 1.0f, 4.50f, -0.42f), new Vector3(0.28f, 1.12f, 0.28f), m.marble);
             }
-            AddPart(PrimitiveType.Cube, "ParthenonRoof", p, new Vector3(-1.2f, 5.85f, 1.0f), new Vector3(6.4f, 0.45f, 3.5f), m.marble);
+            for (int j = 0; j < 2; j++)
+            {
+                float cz = 0.52f + j * 0.96f;
+                AddPart(PrimitiveType.Cylinder, "ColW", p, new Vector3(-3.7f, 4.50f, cz), new Vector3(0.28f, 1.12f, 0.28f), m.marble);
+                AddPart(PrimitiveType.Cylinder, "ColE", p, new Vector3( 1.3f, 4.50f, cz), new Vector3(0.28f, 1.12f, 0.28f), m.marble);
+            }
+            AddPart(PrimitiveType.Cube, "Architrave", p, new Vector3(-1.2f, 5.75f, 1.0f), new Vector3(6.3f, 0.36f, 3.45f), m.marble);
+            var ped = new GameObject("ParthenonPediment");
+            ped.transform.SetParent(p, false);
+            ped.transform.localPosition = new Vector3(-1.2f, 5.92f, 1.0f);
+            ped.transform.localScale = new Vector3(6.45f, 1.15f, 3.60f);
+            ped.AddComponent<MeshFilter>().sharedMesh = GetOrCreateGablePrismMesh();
+            ped.AddComponent<MeshRenderer>().sharedMaterial = m.marble;
             ScatterUrbanDistrict(p, 46, 11.4f, 9.2f, m, rng, new[] { new Vector3(-1.2f, 0, 1.0f) }, 6.4f);
-            AddWavingBanner(p, new Vector3(-1.2f, 6.1f, 1.0f), 5.8f, 1.15f, banner, m.gold);
+            AddWavingBanner(p, new Vector3(-1.2f, 7.0f, 1.0f), 5.2f, 1.10f, banner, m.gold);
         }
 
         private static void BuildRhodes(Transform p, ArchMaterials m, Material banner, System.Random rng)
         {
             BuildOrganicFortressWalls(p, 12.6f, 10.4f, 3.6f, 12, m.stoneDark, m.stoneDark, true, 1309, m.wood);
-            AddPart(PrimitiveType.Cube, "GrandMasterPalace", p, new Vector3(-1.5f, 2.6f, 1.2f), new Vector3(5.2f, 5.4f, 4.6f), m.stoneDark);
+            AddCitadelKeep(p, "GrandMasterPalace", new Vector3(-1.5f, 0f, 1.2f), new Vector3(5.0f, 5.0f, 4.5f), m.stoneDark, m.ashlar, null, m.wood, false);
             ScatterUrbanDistrict(p, 44, 11.2f, 9.2f, m, rng, new[] { new Vector3(-1.5f, 0, 1.2f) }, 4.2f);
             AddWavingBanner(p, new Vector3(-1.5f, 5.4f, 1.2f), 6.4f, 1.25f, banner, m.gold);
         }
@@ -1208,8 +1368,8 @@ namespace Fetih.EditorTools
             AddCone(g.gameObject, "Sadirvan", m.leadDome, 0.06f * s, 0.72f * s, 0.85f * s, 8, new Vector3(0, 0.9f * s, -3.2f * s));
 
             AddPart(PrimitiveType.Cube, "Hall", g, new Vector3(0, 1.2f * s, 0), new Vector3(4.6f * s, 3.4f * s, 4.6f * s), wallMat);
-            AddPart(PrimitiveType.Sphere, "MainDome", g, new Vector3(0, 3.0f * s, 0), new Vector3(3.9f * s, 2.6f * s, 3.9f * s), m.leadDome);
-            AddPart(PrimitiveType.Sphere, "Alem", g, new Vector3(0, 4.45f * s, 0), Vector3.one * (0.36f * s), m.gold);
+            AddRibbedDome(g, new Vector3(0, 2.85f * s, 0), 2.02f * s, 2.45f * s, wallMat, m.leadDome, m.marble);
+            AddPart(PrimitiveType.Sphere, "Alem", g, new Vector3(0, 5.45f * s, 0), Vector3.one * (0.28f * s), m.gold);
             Vector3[] mpos = {
                 new Vector3(2.6f * s, 0, 2.5f * s), new Vector3(-2.6f * s, 0, 2.5f * s),
                 new Vector3(2.6f * s, 0, -2.5f * s), new Vector3(-2.6f * s, 0, -2.5f * s),

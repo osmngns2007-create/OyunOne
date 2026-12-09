@@ -31,8 +31,9 @@ Material:
     m_Floats:
     - _FlowSpeed: 0.02
     - _IsLake: 1
+    - _IsSalt: 1
     m_Colors:
-    - _RiverColor: {r: 0.68, g: 0.8, b: 0.82, a: 0.72}
+    - _RiverColor: {r: 0.55, g: 0.72, b: 0.75, a: 0.9}
     - _SkyColor: {r: 0.58, g: 0.72, b: 0.82, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

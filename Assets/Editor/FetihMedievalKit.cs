@@ -112,11 +112,11 @@ namespace Fetih.EditorTools
             _mShutterDark   = FetihMeshGen.MakeMat("Civ_ShutterDark",   new Color(0.28f, 0.21f, 0.15f), 0.08f, 0f, timbT,   new Vector2(1f, 1f),     null, timbN,   0.95f);
             _mShutterAegean = FetihMeshGen.MakeMat("Civ_ShutterAegean", new Color(0.24f, 0.38f, 0.48f), 0.10f, 0f, timbT,   new Vector2(1f, 1f),     null, timbN,   0.85f);
             _mWindowRecess  = FetihMeshGen.MakeMat("Civ_WindowRecess",  new Color(0.14f, 0.11f, 0.09f), 0.32f, 0.10f);
-            _mRoofOttoman   = FetihMeshGen.MakeMat("Civ_RoofOttoman",   new Color(0.62f, 0.42f, 0.32f), 0.09f, 0f, roofT,   new Vector2(1.5f, 1.5f), null, roofN,   1.35f);
-            _mRoofDarkTile  = FetihMeshGen.MakeMat("Civ_RoofDarkTile",  new Color(0.46f, 0.35f, 0.29f), 0.08f, 0f, roofT,   new Vector2(1.5f, 1.5f), null, roofN,   1.35f);
-            _mRoofByzTile   = FetihMeshGen.MakeMat("Civ_RoofByzTile",   new Color(0.58f, 0.40f, 0.30f), 0.09f, 0f, roofT,   new Vector2(1.6f, 1.6f), null, roofN,   1.35f);
-            _mRoofOchreTile = FetihMeshGen.MakeMat("Civ_RoofOchreTile", new Color(0.64f, 0.50f, 0.36f), 0.09f, 0f, roofT,   new Vector2(1.5f, 1.5f), null, roofN,   1.30f);
-            _mLeadDome      = FetihMeshGen.MakeMat("Civ_LeadDome",      new Color(0.40f, 0.45f, 0.49f), 0.22f, 0.20f);
+            _mRoofOttoman   = FetihMeshGen.MakeMat("Civ_RoofOttoman",   new Color(0.46f, 0.31f, 0.24f), 0.07f, 0f, roofT,   new Vector2(1.8f, 1.8f), null, roofN,   1.35f);
+            _mRoofDarkTile  = FetihMeshGen.MakeMat("Civ_RoofDarkTile",  new Color(0.36f, 0.28f, 0.23f), 0.07f, 0f, roofT,   new Vector2(1.8f, 1.8f), null, roofN,   1.35f);
+            _mRoofByzTile   = FetihMeshGen.MakeMat("Civ_RoofByzTile",   new Color(0.45f, 0.32f, 0.25f), 0.07f, 0f, roofT,   new Vector2(1.8f, 1.8f), null, roofN,   1.35f);
+            _mRoofOchreTile = FetihMeshGen.MakeMat("Civ_RoofOchreTile", new Color(0.50f, 0.40f, 0.30f), 0.07f, 0f, roofT,   new Vector2(1.8f, 1.8f), null, roofN,   1.30f);
+            _mLeadDome      = FetihMeshGen.MakeMat("Civ_LeadDome",      new Color(0.36f, 0.40f, 0.43f), 0.18f, 0.16f, plastT, new Vector2(2f, 2f), null, plastN, 0.55f);
 
             // Build all 5 distinct historical civilization suites!
             var ottKonak   = BuildOttomanKonak("Civ_Ottoman_Konak",     _mAshlar, _mWhitewash, _mRoofOttoman,  1.25f, 1.05f);
@@ -328,6 +328,10 @@ namespace Fetih.EditorTools
             float gw = 1.65f * wMul, gd = 1.50f * dMul, gh = 1.15f;
             // Deep stone foundation + ground floor
             b.Box(stone, new(0, -1.1f + gh * 0.5f, 0), new(gw, gh + 2.2f, gd));
+            // Attached L-shaped lower stone courtyard wing + walled garden (authentic urban block, NOT isolated box!)
+            b.Box(stone, new(gw * 0.62f, -0.78f, -gd * 0.22f), new(1.05f, 2.75f, 1.18f));
+            b.HippedRoof(roof, _mTimberDark, new(gw * 0.62f, 0.60f, -gd * 0.22f), 1.24f, 1.34f, 0.38f, 0.38f);
+            b.Box(stone, new(gw * 0.62f, 0.28f, gd * 0.42f), new(1.02f, 0.62f, 0.16f)); // courtyard garden wall
             // Recessed arched door on +Z
             b.Box(_mTimberDark,  new(-0.22f, 0.44f,  gd * 0.5f + 0.02f), new(0.46f, 0.88f, 0.12f));
             b.Box(_mWindowRecess,new(-0.22f, 0.42f,  gd * 0.5f + 0.04f), new(0.32f, 0.74f, 0.12f));
@@ -335,22 +339,18 @@ namespace Fetih.EditorTools
             float uw = gw + 0.34f, ud = gd + 0.36f, uh = 1.18f;
             b.Box(_mTimberDark, new(0, gh + 0.02f, 0), new(uw + 0.06f, 0.12f, ud + 0.06f));
             b.Box(plaster,      new(0, gh + uh * 0.5f + 0.06f, 0), new(uw, uh, ud));
-            // Corner vertical walnut timber posts & horizontal hatıl beams
             for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
             {
                 b.Box(_mTimberDark, new(sx * uw * 0.49f, gh + uh * 0.5f + 0.06f, sz * ud * 0.49f), new(0.11f, uh + 0.08f, 0.11f));
-                // Diagonal payanda wooden support corbel under cumba
                 b.Box(_mTimberDark, new(sx * gw * 0.46f, gh - 0.16f, sz * gd * 0.52f), new(0.10f, 0.34f, 0.28f));
             }
-            // Kafes lattice windows on all 4 upper facades!
             b.WindowRow(_mShutterDark, _mWindowRecess, new(0, gh + 0.66f,  ud * 0.5f), Vector3.right,   Vector3.forward, 3, 0.52f, 0.28f, 0.46f);
             b.WindowRow(_mShutterDark, _mWindowRecess, new(0, gh + 0.66f, -ud * 0.5f), Vector3.right,   Vector3.back,    2, 0.62f, 0.28f, 0.46f);
             b.WindowRow(_mShutterDark, _mWindowRecess, new( uw * 0.5f, gh + 0.66f, 0), Vector3.forward, Vector3.right,   2, 0.58f, 0.28f, 0.46f);
             b.WindowRow(_mShutterDark, _mWindowRecess, new(-uw * 0.5f, gh + 0.66f, 0), Vector3.forward, Vector3.left,    2, 0.58f, 0.28f, 0.46f);
-            // Shallow 4-sided Ottoman hipped clay-tile roof (alçak kırma çatı, 22°) + wide timber eaves + chimney!
             float roofY = gh + uh + 0.06f;
-            b.HippedRoof(roof, _mTimberDark, new(0, roofY, 0), uw + 0.42f, ud + 0.42f, 0.68f, 0.45f);
-            b.Box(stone, new(uw * 0.28f, roofY + 0.55f, -ud * 0.22f), new(0.24f, 0.72f, 0.24f));
+            b.HippedRoof(roof, _mTimberDark, new(0, roofY, 0), uw + 0.42f, ud + 0.42f, 0.62f, 0.45f);
+            b.Box(stone, new(uw * 0.28f, roofY + 0.52f, -ud * 0.22f), new(0.24f, 0.68f, 0.24f));
             return b.SavePrefab(name);
         }
 
@@ -437,17 +437,17 @@ namespace Fetih.EditorTools
         {
             var b = new ArchMeshBuilder();
             float w = 2.00f, d = 1.58f;
-            // Stone ground floor with 3-bay recessed arched loggia arcade
-            b.Box(ashlar,   new(0, -0.60f, 0), new(w, 3.20f, d)); // -2.2..+1.0
+            b.Box(ashlar,   new(0, -0.60f, 0), new(w, 3.20f, d));
+            // Connected courtyard wing (L-shaped Byzantine city block!)
+            b.Box(byzBrick, new(-w * 0.58f, -0.65f, 0.25f), new(1.05f, 2.95f, 1.15f));
+            b.HippedRoof(roof, ashlar, new(-w * 0.58f, 0.84f, 0.25f), 1.24f, 1.32f, 0.36f, 0.42f);
             for (int k = -1; k <= 1; k++)
                 b.Box(_mWindowRecess, new(k * 0.56f, 0.48f, d * 0.5f + 0.01f), new(0.36f, 0.78f, 0.16f));
-            // Brick-and-stone band upper story (opus mixtum)
             b.Box(ashlar,   new(0, 1.04f, 0), new(w + 0.10f, 0.14f, d + 0.10f));
             b.Box(byzBrick, new(0, 1.66f, 0), new(w + 0.04f, 1.18f, d + 0.04f));
             b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 1.72f,  d * 0.5f + 0.02f), Vector3.right, Vector3.forward, 3, 0.54f, 0.24f, 0.44f);
             b.WindowRow(_mShutterDark, _mWindowRecess, new(0, 1.72f, -d * 0.5f - 0.02f), Vector3.right, Vector3.back,    3, 0.54f, 0.24f, 0.44f);
-            // Low Mediterranean hipped terracotta roof (19° gentle Byzantine slope!)
-            b.HippedRoof(roof, ashlar, new(0, 2.26f, 0), w + 0.34f, d + 0.34f, 0.54f, 0.50f);
+            b.HippedRoof(roof, ashlar, new(0, 2.26f, 0), w + 0.34f, d + 0.34f, 0.50f, 0.50f);
             return b.SavePrefab(name);
         }
 
@@ -552,9 +552,10 @@ namespace Fetih.EditorTools
             inst.transform.SetParent(parent, false);
             inst.transform.localPosition = localPos;
             inst.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-            float baseSc = isSuburb ? 0.88f : 0.96f;
-            float sc = baseSc * (0.86f + (float)rng.NextDouble() * 0.30f);
-            inst.transform.localScale = new Vector3(sc, sc * (0.90f + (float)rng.NextDouble() * 0.22f), sc);
+            // GERÇEKÇİ BANNERLORD ÖLÇEK KONTRASI: Evler surlardan ve anıtsal camilerden 3-4 kat küçük ve sıkı dokulu!
+            float baseSc = isSuburb ? 0.56f : 0.60f;
+            float sc = baseSc * (0.84f + (float)rng.NextDouble() * 0.32f);
+            inst.transform.localScale = new Vector3(sc, sc * (0.88f + (float)rng.NextDouble() * 0.24f), sc);
             return inst;
         }
 

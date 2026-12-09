@@ -82,66 +82,66 @@ namespace Fetih.Campaign
             _group.interactable = false;
 
             var rt = cGo.GetComponent<RectTransform>();
-            float w = isVillage ? 250f : (isMajorCity ? 340f : 290f);
-            float h = isVillage ? 50f  : (isMajorCity ? 72f  : 60f);
+            float w = isVillage ? 195f : (isMajorCity ? 255f : 220f);
+            float h = isVillage ? 38f  : (isMajorCity ? 54f  : 46f);
             rt.sizeDelta = new Vector2(w, h);
-            float baseScale = isVillage ? 0.032f : (isMajorCity ? 0.048f : 0.040f);
+            float baseScale = isVillage ? 0.020f : (isMajorCity ? 0.028f : 0.024f);
             cGo.transform.localScale = Vector3.one * baseScale;
 
-            // Altın dış çerçeve (parşömen/Bannerlord madalyonu)
+            // İnce zarif antik altın çerçeve
             var borderGo = new GameObject("GoldBorder");
             borderGo.transform.SetParent(cGo.transform, false);
             var borderImg = borderGo.AddComponent<Image>();
             borderImg.color = isVillage
-                ? new Color(0.58f, 0.50f, 0.34f, 0.78f)
-                : new Color(0.84f, 0.68f, 0.28f, 0.94f);
+                ? new Color(0.55f, 0.48f, 0.34f, 0.68f)
+                : new Color(0.76f, 0.62f, 0.30f, 0.88f);
             Stretch(borderGo.GetComponent<RectTransform>(), 0f);
 
-            // Koyu obsidyen / koyu deri zemin
+            // Koyu yarı-saydam Bannerlord parşömen/obsidyen zemin
             var bgGo = new GameObject("Bg");
             bgGo.transform.SetParent(cGo.transform, false);
             var bgImg = bgGo.AddComponent<Image>();
             bgImg.color = isVillage
-                ? new Color(0.10f, 0.085f, 0.065f, 0.82f)
-                : new Color(0.08f, 0.055f, 0.040f, 0.90f);
-            Stretch(bgGo.GetComponent<RectTransform>(), isVillage ? 2.5f : 3.5f);
+                ? new Color(0.08f, 0.07f, 0.055f, 0.78f)
+                : new Color(0.07f, 0.055f, 0.042f, 0.86f);
+            Stretch(bgGo.GetComponent<RectTransform>(), isVillage ? 1.8f : 2.2f);
 
             // Sol devlet arması şeridi
             var barGo = new GameObject("FactionBar");
             barGo.transform.SetParent(cGo.transform, false);
             var barImg = barGo.AddComponent<Image>();
-            barImg.color = new Color(factionColor.r, factionColor.g, factionColor.b, 0.96f);
+            barImg.color = new Color(factionColor.r, factionColor.g, factionColor.b, 0.94f);
             var barRt = barGo.GetComponent<RectTransform>();
             barRt.anchorMin = new Vector2(0f, 0f);
             barRt.anchorMax = new Vector2(0f, 1f);
-            barRt.offsetMin = new Vector2(4f, 4f);
-            barRt.offsetMax = new Vector2(isVillage ? 13f : 18f, -4f);
+            barRt.offsetMin = new Vector2(3f, 3f);
+            barRt.offsetMax = new Vector2(isVillage ? 9f : 12f, -3f);
 
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-            // Ana yerleşim adı (Türkçe karakter tam destekli!)
+            // Ana yerleşim adı
             var txtGo = new GameObject("Title");
             txtGo.transform.SetParent(cGo.transform, false);
             var txt = txtGo.AddComponent<Text>();
             txt.font = font;
             txt.text = settlementName;
-            txt.fontSize = isVillage ? 23 : (isMajorCity ? 30 : 26);
+            txt.fontSize = isVillage ? 18 : (isMajorCity ? 23 : 20);
             txt.fontStyle = FontStyle.Bold;
             txt.alignment = TextAnchor.MiddleCenter;
             txt.horizontalOverflow = HorizontalWrapMode.Overflow;
             txt.verticalOverflow = VerticalWrapMode.Overflow;
             txt.color = isVillage
-                ? new Color(0.92f, 0.88f, 0.78f, 1f)
-                : new Color(0.99f, 0.93f, 0.74f, 1f);
+                ? new Color(0.90f, 0.86f, 0.76f, 1f)
+                : new Color(0.97f, 0.91f, 0.74f, 1f);
             var shadow = txtGo.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.92f);
-            shadow.effectDistance = new Vector2(1.5f, -1.5f);
+            shadow.effectDistance = new Vector2(1.2f, -1.2f);
 
             var txtRt = txtGo.GetComponent<RectTransform>();
             txtRt.anchorMin = new Vector2(0f, string.IsNullOrEmpty(subtitle) ? 0f : 0.34f);
             txtRt.anchorMax = new Vector2(1f, 1f);
-            txtRt.offsetMin = new Vector2(isVillage ? 16f : 22f, 2f);
-            txtRt.offsetMax = new Vector2(-8f, -2f);
+            txtRt.offsetMin = new Vector2(isVillage ? 12f : 16f, 1f);
+            txtRt.offsetMax = new Vector2(-6f, -1f);
 
             // Alt başlık (devlet veya köy türü)
             if (!string.IsNullOrEmpty(subtitle))
@@ -151,16 +151,16 @@ namespace Fetih.Campaign
                 var sub = subGo.AddComponent<Text>();
                 sub.font = font;
                 sub.text = subtitle;
-                sub.fontSize = isMajorCity ? 16 : 14;
+                sub.fontSize = isMajorCity ? 12 : 11;
                 sub.fontStyle = FontStyle.Normal;
                 sub.alignment = TextAnchor.MiddleCenter;
                 sub.horizontalOverflow = HorizontalWrapMode.Overflow;
-                sub.color = new Color(0.80f, 0.75f, 0.62f, 0.95f);
+                sub.color = new Color(0.76f, 0.71f, 0.60f, 0.92f);
                 var subRt = subGo.GetComponent<RectTransform>();
                 subRt.anchorMin = new Vector2(0f, 0f);
-                subRt.anchorMax = new Vector2(1f, 0.40f);
-                subRt.offsetMin = new Vector2(20f, 3f);
-                subRt.offsetMax = new Vector2(-8f, 0f);
+                subRt.anchorMax = new Vector2(1f, 0.38f);
+                subRt.offsetMin = new Vector2(14f, 2f);
+                subRt.offsetMax = new Vector2(-6f, 0f);
             }
         }
 
@@ -188,15 +188,15 @@ namespace Fetih.Campaign
             _board.rotation = Quaternion.LookRotation(_board.position - cam.transform.position, cam.transform.up);
 
             float dist = Vector3.Distance(cam.transform.position, _board.position);
-            // Mesafeye göre okunaklı ölçekleme + uzaklaştıkça köy isimlerini yumuşakça gizle (kalabalık yapmasın!)
-            float baseScale = isVillage ? 0.024f : (isMajorCity ? 0.036f : 0.030f);
-            float distFactor = Mathf.Clamp(dist / 78f, 0.55f, isMajorCity ? 4.4f : (isVillage ? 1.8f : 3.2f));
+            // Zarif, küçük ve çakışmayan mesafe ölçeklemesi!
+            float baseScale = isVillage ? 0.017f : (isMajorCity ? 0.025f : 0.021f);
+            float distFactor = Mathf.Clamp(dist / 95f, 0.52f, isMajorCity ? 3.2f : (isVillage ? 1.35f : 2.3f));
             _board.localScale = Vector3.one * (baseScale * distFactor);
 
             if (_group != null)
             {
-                float fadeStart = isVillage ? 160f : (isMajorCity ? 1200f : 650f);
-                float fadeEnd   = isVillage ? 280f : (isMajorCity ? 1850f : 980f);
+                float fadeStart = isVillage ? 105f : (isMajorCity ? 950f : 420f);
+                float fadeEnd   = isVillage ? 175f : (isMajorCity ? 1500f : 680f);
                 _group.alpha = 1f - Mathf.InverseLerp(fadeStart, fadeEnd, dist);
             }
         }

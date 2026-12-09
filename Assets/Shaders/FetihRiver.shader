@@ -75,17 +75,25 @@ Shader "Fetih/RiverWater"
                 float alpha;
                 if (_IsSalt > 0.5)
                 {
-                    // Gerçek Tuz Gölü: ortada sığ turkuaz-gümüş mineral su -> kıyıda parlayan beyaz tuz kabuğu!
-                    float saltCrust = smoothstep(0.45, 0.90, rad + shoreNoise * 1.6);
-                    half3 shallowBrine = half3(0.44, 0.62, 0.65);
-                    half3 saltWhite    = half3(0.88, 0.87, 0.84);
-                    half3 baseCol = lerp(shallowBrine, saltWhite, saltCrust);
-                    float ndl = saturate(dot(N, L)) * 0.25 + 0.78;
-                    col = lerp(baseCol * ndl, skyRefl, fres * (0.48 - saltCrust * 0.32));
+                    // Gerçek Tuz Gölü: kristalize beyaz tuz kabuğu adacıkları + sığ mineral pembe-turkuaz kanallar + güneş pırıltısı!
+                    float2 sp1 = IN.positionWS.xz * 0.022;
+                    float2 sp2 = IN.positionWS.xz * 0.068;
+                    float m1 = sin(sp1.x * 2.3 + cos(sp1.y * 1.9)) * 0.5 + 0.5;
+                    float m2 = sin(sp2.x * 3.1 - sin(sp2.y * 2.7) + nt.x * 2.5) * 0.5 + 0.5;
+                    float saltPattern = saturate(m1 * 0.58 + m2 * 0.42);
+                    float saltCrust = smoothstep(0.28, 0.88, rad + shoreNoise * 1.8 + (saltPattern - 0.5) * 0.45);
+                    float dryShoal  = smoothstep(0.56, 0.84, saltPattern + rad * 0.35);
+
+                    half3 shallowBrine = lerp(half3(0.46, 0.66, 0.68), half3(0.76, 0.67, 0.66), m2 * 0.38);
+                    half3 saltWhite    = half3(0.92, 0.91, 0.87);
+                    half3 baseCol = lerp(shallowBrine, saltWhite, saturate(saltCrust * 0.78 + dryShoal * 0.55));
+                    float ndl = saturate(dot(N, L)) * 0.28 + 0.76;
+                    col = lerp(baseCol * ndl, skyRefl, fres * (0.46 - saltCrust * 0.30));
                     float nh = saturate(dot(N, normalize(L + V)));
-                    col += mainLight.color * (pow(nh, 180.0) * 0.85 + pow(nh, 28.0) * 0.12 * saltCrust);
-                    float edge = 1.0 - smoothstep(0.76, 1.0, rad + shoreNoise);
-                    alpha = saturate(edge * 0.92);
+                    float sparkle = pow(saturate(m2 * (0.65 + nt.y * 0.5)), 6.0) * 0.22;
+                    col += mainLight.color * (pow(nh, 160.0) * 0.75 + pow(nh, 22.0) * (0.14 + sparkle) * saltCrust);
+                    float edge = 1.0 - smoothstep(0.74, 1.0, rad + shoreNoise * 1.3);
+                    alpha = saturate(edge * 0.94);
                 }
                 else
                 {

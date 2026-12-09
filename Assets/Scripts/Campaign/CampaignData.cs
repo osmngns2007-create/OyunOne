@@ -119,7 +119,7 @@ namespace Fetih.Campaign
             new() { id = "antalya",       displayName = "Antalya",          factionId = "osmanli",     lat = 36.90f, lon = 30.71f, tier = CityTier.Town,      garrison = 1700, taxPerMonth = 38, isPort = true, archStyle = "seljuk" },
 
             // ---- AKKOYUNLU DEVLETİ (Doğu Anadolu'nun Güçlü Türkmen Devleti!) ----
-            new() { id = "diyarbakir",    displayName = "Diyarbakır (Amid)",factionId = "akkoyunlu",   lat = 37.91f, lon = 40.04f, tier = CityTier.Capital,   garrison = 4600, taxPerMonth = 72, archStyle = "basalt" },
+            new() { id = "diyarbakir",    displayName = "Diyarbakır (Amid)",factionId = "akkoyunlu",   lat = 37.84f, lon = 39.96f, tier = CityTier.Capital,   garrison = 4600, taxPerMonth = 72, archStyle = "basalt" },
             new() { id = "erzincan",      displayName = "Erzincan",         factionId = "akkoyunlu",   lat = 39.75f, lon = 39.49f, tier = CityTier.Town,      garrison = 2400, taxPerMonth = 38, archStyle = "seljuk" },
             new() { id = "erzurum",       displayName = "Erzurum",          factionId = "akkoyunlu",   lat = 39.90f, lon = 41.27f, tier = CityTier.GreatCity, garrison = 3200, taxPerMonth = 46, archStyle = "seljuk" },
             new() { id = "harput",        displayName = "Harput",           factionId = "akkoyunlu",   lat = 38.70f, lon = 39.25f, tier = CityTier.Town,      garrison = 2000, taxPerMonth = 30, archStyle = "seljuk" },
@@ -138,8 +138,8 @@ namespace Fetih.Campaign
             new() { id = "trabzon",       displayName = "Trabzon",          factionId = "trabzon",     lat = 41.00f, lon = 39.73f, tier = CityTier.Capital,   garrison = 2600, taxPerMonth = 52, isPort = true, archStyle = "byzantine" },
 
             // ---- BİZANS, LATİN, BALKAN VE ADALAR ----
-            new() { id = "konstantiniyye",displayName = "Konstantiniyye",   factionId = "bizans",      lat = 41.018f,lon = 28.902f,tier = CityTier.GreatCity, garrison = 7500, taxPerMonth = 135, isPort = true, archStyle = "byzantine" },
-            new() { id = "galata",        displayName = "Galata",           factionId = "ceneviz",     lat = 41.055f,lon = 28.985f,tier = CityTier.Town,      garrison = 1200, taxPerMonth = 46, isPort = true, archStyle = "crusader" },
+            new() { id = "konstantiniyye",displayName = "Konstantiniyye",   factionId = "bizans",      lat = 41.115f,lon = 28.68f, tier = CityTier.GreatCity, garrison = 7500, taxPerMonth = 135, isPort = true, archStyle = "byzantine" },
+            new() { id = "galata",        displayName = "Galata",           factionId = "ceneviz",     lat = 41.165f,lon = 28.92f, tier = CityTier.Town,      garrison = 1200, taxPerMonth = 46, isPort = true, archStyle = "crusader" },
             new() { id = "mistra",        displayName = "Mistra",           factionId = "bizans",      lat = 37.07f, lon = 22.37f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 26, archStyle = "byzantine" },
             new() { id = "atina",         displayName = "Atina",            factionId = "venedik",     lat = 37.98f, lon = 23.73f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 30, isPort = true, archStyle = "aegean" },
             new() { id = "egriboz",       displayName = "Eğriboz",          factionId = "venedik",     lat = 38.46f, lon = 23.62f, tier = CityTier.Town,      garrison = 1800, taxPerMonth = 32, isPort = true, archStyle = "crusader" },
