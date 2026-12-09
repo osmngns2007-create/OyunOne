@@ -106,13 +106,10 @@ namespace Fetih.EditorTools
 
                 ShowProgress("2049x2049 gerçek dünya 3D arazisi oluşturuluyor...", 0.28f);
                 TerrainData terrainData = CreateTerrainData();
-
-                ShowProgress("Organik 3D ağaçlar ve 38.000+ Balkan/Anadolu ormanı yerleştiriliyor...", 0.45f);
                 var archMats = FetihMeshGen.CreateMaterials();
                 GameObject[] treePrefabs = FetihMeshGen.CreateTreePrefabs(archMats);
-                PopulateTerrainTrees(terrainData, treePrefabs);
 
-                ShowProgress("Sahne, 4K Makro+Mikro URP arazi shader'ı, deniz, 17 nehir ve 11 göl kuruluyor...", 0.62f);
+                ShowProgress("Sahne, 4K Makro+Mikro URP arazi shader'ı, deniz, 20 oyulmuş nehir vadisi ve 11 göl kuruluyor...", 0.50f);
                 Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
                 Light sun = SetupLightingSkyAndPostProcessing();
@@ -132,6 +129,9 @@ namespace Fetih.EditorTools
 
                 CreateWaterSurface();
                 CreateRiversAndLakes(terrain);
+
+                ShowProgress("Organik 3D ağaçlar ve Balkan/Anadolu/Kırım ormanı yerleştiriliyor...", 0.68f);
+                PopulateTerrainTrees(terrainData, treePrefabs);
 
                 ShowProgress("36 tarihî şehir, 32 köy/kervansaray, hisarlar, köprüler, donanma ve devriye orduları kuruluyor...", 0.80f);
                 CreateCitiesAndLandmarks(terrain, archMats);
@@ -534,6 +534,7 @@ namespace Fetih.EditorTools
                 }
 
                 float wx = nx * CampaignData.TerrainWidth, wz = nz * CampaignData.TerrainLength;
+                if (IsPointNearRiver(new Vector3(wx, 0f, wz), 7.5f)) continue;
                 bool nearCity = false;
                 foreach (var c in CampaignData.Cities)
                 {
@@ -598,20 +599,20 @@ namespace Fetih.EditorTools
                 }
             }
 
-            // 1.400 adet SOLID 360° PHOTOSCANNED 3D dağ kayası (boulder_01 — sıfır yassı levha izi!)
+            // 700 adet yere gömülü alçak doğal dağ kayası (dikey sivri diş yok, nehir yatağında yok!)
             if (prefabs.Length > 4)
             {
                 int rocks = 0, rtries = 0;
-                while (rocks < 1400 && rtries < 60000)
+                while (rocks < 700 && rtries < 45000)
                 {
                     rtries++;
                     float nx = (float)rng.NextDouble();
                     float nz = (float)rng.NextDouble();
                     float worldY = td.GetInterpolatedHeight(nx, nz);
                     float steep = td.GetSteepness(nx, nz);
-                    if (worldY < CampaignData.SeaLevelY + 9.5f || steep < 14f || steep > 34f) continue;
+                    if (worldY < CampaignData.SeaLevelY + 11.5f || steep < 13f || steep > 25f) continue;
                     Vector3 rwp = new Vector3(nx * CampaignData.TerrainWidth, 0f, nz * CampaignData.TerrainLength);
-                    if (IsPointInAnyLake(rwp, 4.0f)) continue;
+                    if (IsPointInAnyLake(rwp, 4.0f) || IsPointNearRiver(rwp, 11.0f)) continue;
                     bool nearC = false;
                     foreach (var c in CampaignData.Cities)
                     {
@@ -619,15 +620,15 @@ namespace Fetih.EditorTools
                         if ((rwp.x - cp.x) * (rwp.x - cp.x) + (rwp.z - cp.z) * (rwp.z - cp.z) < 28f * 28f) { nearC = true; break; }
                     }
                     if (nearC) continue;
-                    float sc = 0.55f + (float)rng.NextDouble() * 0.70f;
+                    float sc = 0.45f + (float)rng.NextDouble() * 0.42f;
                     list.Add(new TreeInstance
                     {
-                        position = new Vector3(nx, (worldY - 0.55f) / CampaignData.TerrainHeight, nz),
+                        position = new Vector3(nx, (worldY - 0.65f) / CampaignData.TerrainHeight, nz),
                         prototypeIndex = 4,
                         widthScale = sc,
-                        heightScale = sc * (0.65f + (float)rng.NextDouble() * 0.35f),
+                        heightScale = sc * (0.55f + (float)rng.NextDouble() * 0.25f),
                         rotation = (float)(rng.NextDouble() * Mathf.PI * 2.0),
-                        color = new Color32(226, 222, 214, 255),
+                        color = new Color32(220, 214, 204, 255),
                         lightmapColor = Color.white,
                     });
                     rocks++;
@@ -802,87 +803,192 @@ namespace Fetih.EditorTools
             saltMat.SetFloat("_FlowSpeed", 0.02f);
             EditorUtility.SetDirty(saltMat);
 
-            // 20 Gerçek Oyulmuş Nehir Yatağına Tam Oturan, İnce Kıvrımlı ve Doğal Genişleyen Akarsular!
+            // 20 GERÇEK VADİ TAKİPLİ, KESİN AŞAĞI AKAN (ASLA DAĞA TIRMANMAYAN!) VE ARAZİYE OYULMUŞ AKARSU!
             RiverSamples.Clear();
+            TerrainData td = terrain.terrainData;
+            int hRes = td.heightmapResolution;
+            float[,] hGrid = td.GetHeights(0, 0, hRes, hRes);
+            float seaNorm = CampaignData.SeaLevelY / CampaignData.TerrainHeight;
+            float invW = (hRes - 1) / CampaignData.TerrainWidth;
+            float invL = (hRes - 1) / CampaignData.TerrainLength;
+
+            float SampleGridH(Vector3 wp)
+            {
+                float gx = Mathf.Clamp(wp.x * invW, 0f, hRes - 1.001f);
+                float gz = Mathf.Clamp(wp.z * invL, 0f, hRes - 1.001f);
+                int x0 = (int)gx, z0 = (int)gz;
+                float fx = gx - x0, fz = gz - z0;
+                float a = hGrid[z0, x0], b = hGrid[z0, x0 + 1], c = hGrid[z0 + 1, x0], d = hGrid[z0 + 1, x0 + 1];
+                return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * CampaignData.TerrainHeight;
+            }
+
             var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+            int uphillViolations = 0;
+
             for (int r = 0; r < RiversLL.Length; r++)
             {
                 var pts = RiversLL[r];
                 var worldPts = new Vector3[pts.Length];
                 for (int i = 0; i < pts.Length; i++) worldPts[i] = CampaignData.LatLonToWorld(pts[i].x, pts[i].y, terrain);
 
-                var dense = new List<Vector3>();
+                // 1) İlk kaba örnekleme (~5m adımlarla) + 6 turlu vadi tabanına çekme (dağ sırtlarından vadiye kayar!)
+                var path = new List<Vector3>();
                 for (int s = 0; s < worldPts.Length - 1; s++)
                 {
                     Vector3 p0 = worldPts[Mathf.Max(0, s - 1)], p1 = worldPts[s];
                     Vector3 p2 = worldPts[s + 1], p3 = worldPts[Mathf.Min(worldPts.Length - 1, s + 2)];
-                    int steps = Mathf.Max(14, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 2.4f));
+                    int steps = Mathf.Max(8, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 5.5f));
                     for (int k = 0; k < steps; k++)
-                    {
-                        float t = (float)k / steps;
-                        Vector3 p = CatmullRom(p0, p1, p2, p3, t);
-                        float endFade = Mathf.Sin(((s + t) / (worldPts.Length - 1)) * Mathf.PI);
-                        Vector3 tang = p2 - p1; tang.y = 0f;
-                        if (tang.sqrMagnitude > 0.001f)
-                        {
-                            tang.Normalize();
-                            Vector3 perp = new Vector3(tang.z, 0f, -tang.x);
-                            float meand = (Mathf.Sin((s + t) * 3.8f + r * 1.9f) * 1.45f + Mathf.Cos((s + t) * 7.5f + r * 3.1f) * 0.55f) * endFade;
-                            p += perp * meand;
-                        }
-                        float th = terrain.SampleHeight(p);
-                        p.y = th + 0.16f;
-                        if (th > CampaignData.SeaLevelY - 0.18f) dense.Add(p);
-                    }
+                        path.Add(CatmullRom(p0, p1, p2, p3, (float)k / steps));
                 }
-                if (dense.Count < 3) continue;
+                path.Add(worldPts[worldPts.Length - 1]);
 
-                // 5-noktalı yükseklik yumuşatma — nehir asla tepelerde kırık zıplamaz, pürüzsüz akar!
-                float[] smoothY = new float[dense.Count];
-                for (int i = 0; i < dense.Count; i++)
+                for (int iter = 0; iter < 6; iter++)
                 {
-                    float sum = 0f; int cnt = 0;
-                    for (int k = -2; k <= 2; k++)
+                    var next = new List<Vector3>(path);
+                    for (int i = 1; i < path.Count - 1; i++)
                     {
-                        int j = Mathf.Clamp(i + k, 0, dense.Count - 1);
-                        sum += dense[j].y; cnt++;
+                        Vector3 d = path[i + 1] - path[i - 1]; d.y = 0f;
+                        if (d.sqrMagnitude < 0.01f) continue;
+                        d.Normalize();
+                        Vector3 perp = new Vector3(d.z, 0f, -d.x);
+                        float bestH = SampleGridH(path[i]);
+                        Vector3 bestP = path[i];
+                        for (int k = -6; k <= 6; k++)
+                        {
+                            if (k == 0) continue;
+                            Vector3 cand = path[i] + perp * (k * 3.6f);
+                            float ch = SampleGridH(cand);
+                            if (ch < CampaignData.SeaLevelY + 0.05f) continue;
+                            // Hafif merkez cezası ile doğal en alçak vadi tabanına kaydır
+                            float score = ch + Mathf.Abs(k) * 0.08f;
+                            if (score < bestH) { bestH = score; bestP = cand; }
+                        }
+                        Vector3 smoothed = Vector3.Lerp(path[i], bestP, 0.55f);
+                        next[i] = Vector3.Lerp(smoothed, (path[i - 1] + path[i + 1]) * 0.5f, 0.35f);
                     }
-                    smoothY[i] = Mathf.Max(dense[i].y, sum / cnt);
+                    path = next;
                 }
 
+                // 2) Yüksek çözünürlüklü (~2.2m) pürüzsüz nehir eğrisi
+                var dense = new List<Vector3>();
+                for (int i = 0; i < path.Count - 1; i++)
+                {
+                    Vector3 a = path[i], b = path[i + 1];
+                    int sub = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(a, b) / 2.2f));
+                    for (int k = 0; k < sub; k++)
+                    {
+                        Vector3 p = Vector3.Lerp(a, b, (float)k / sub);
+                        float th = SampleGridH(p);
+                        if (th > CampaignData.SeaLevelY - 0.12f)
+                        {
+                            p.y = th;
+                            dense.Add(p);
+                        }
+                    }
+                }
+                if (dense.Count < 4) continue;
+
+                // 3) KESİN MONOTONİK AŞAĞI AKAN SU SEVİYESİ (waterY[i] <= waterY[i-1] — ASLA YOKUŞ YUKARI ÇIKAMAZ!)
+                int N = dense.Count;
+                float[] waterY = new float[N];
+                // Kaynak başlangıcını doğal vadi kotuna al
+                float startH = dense[0].y;
+                int headWindow = Mathf.Min(N, 12);
+                for (int i = 1; i < headWindow; i++) startH = Mathf.Max(startH, dense[i].y * 0.92f + startH * 0.08f);
+                waterY[0] = Mathf.Max(CampaignData.SeaLevelY + 0.14f, startH - 0.10f);
+                for (int i = 1; i < N; i++)
+                {
+                    float target = Mathf.Max(CampaignData.SeaLevelY + 0.08f, dense[i].y - 0.12f);
+                    // Kesin monotonik düşüş: bir önceki noktadan ASLA yüksek olamaz!
+                    waterY[i] = Mathf.Min(waterY[i - 1], target);
+                }
+                // Yumuşak doğal eğim (ani basamak şelale kırılmalarını giderir, monotonluğu korur)
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    for (int i = 1; i < N - 1; i++)
+                    {
+                        float avg = (waterY[i - 1] + waterY[i] + waterY[i + 1]) / 3f;
+                        waterY[i] = Mathf.Clamp(avg, waterY[i + 1], waterY[i - 1]);
+                    }
+                }
+                for (int i = 1; i < N; i++)
+                    if (waterY[i] > waterY[i - 1] + 0.001f) uphillViolations++;
+
+                bool majorRiver = (r == 0 || r == 1 || r == 7 || r == 13 || r == 15 || r == 18 || r == 19);
+                float maxHalfW = majorRiver ? 2.55f : 1.55f;
+
+                // 4) ARAZİYE GERÇEK NEHİR YATAĞI & BOĞAZ VADİSİ OY! (Tepe kesiyorsa doğal kanyon oyar, su asla sırtın üstünden geçmez!)
+                for (int i = 0; i < N; i++)
+                {
+                    float frac = (float)i / (N - 1);
+                    float halfW = Mathf.Lerp(0.62f, maxHalfW, Mathf.Sqrt(frac));
+                    Vector3 p = dense[i];
+                    float wY = waterY[i];
+                    float bedY = Mathf.Max(CampaignData.SeaLevelY - 0.35f, wY - 0.50f);
+                    float cutDepth = Mathf.Max(0f, p.y - wY);
+                    float innerR = halfW * 1.15f;
+                    float bankR  = innerR + Mathf.Clamp(5.5f + cutDepth * 2.15f, 5.5f, 22.0f);
+
+                    int ix0 = Mathf.Clamp(Mathf.FloorToInt((p.x - bankR) * invW), 1, hRes - 2);
+                    int ix1 = Mathf.Clamp(Mathf.CeilToInt((p.x + bankR) * invW),  1, hRes - 2);
+                    int iz0 = Mathf.Clamp(Mathf.FloorToInt((p.z - bankR) * invL), 1, hRes - 2);
+                    int iz1 = Mathf.Clamp(Mathf.CeilToInt((p.z + bankR) * invL),  1, hRes - 2);
+
+                    for (int gz = iz0; gz <= iz1; gz++)
+                    {
+                        float wz = gz / invL;
+                        float dz = wz - p.z;
+                        for (int gx = ix0; gx <= ix1; gx++)
+                        {
+                            float curY = hGrid[gz, gx] * CampaignData.TerrainHeight;
+                            if (curY < CampaignData.SeaLevelY - 0.15f) continue;
+                            float wx = gx / invW;
+                            float d = Mathf.Sqrt((wx - p.x) * (wx - p.x) + dz * dz);
+                            if (d >= bankR) continue;
+                            float targetY;
+                            if (d <= innerR)
+                                targetY = bedY;
+                            else
+                            {
+                                float t = Mathf.SmoothStep(0f, 1f, (d - innerR) / (bankR - innerR));
+                                targetY = Mathf.Lerp(bedY, curY, t);
+                            }
+                            if (targetY < curY)
+                                hGrid[gz, gx] = Mathf.Max(seaNorm - 0.015f, targetY / CampaignData.TerrainHeight);
+                        }
+                    }
+                }
+
+                // 5) YATAY DÜZ SU YÜZEYİ ÖRGÜSÜ (oyulmuş yatağın içine tam oturur — sol/sağ kıyı kenarı arazi içine gömülü, SIFIR havada yüzme!)
                 int baseIdx = verts.Count;
                 float distAcc = 0f;
-                bool majorRiver = (r == 0 || r == 1 || r == 7 || r == 13 || r == 15 || r == 18 || r == 19); // Tuna, Meriç, Kızılırmak, Fırat, Dicle, Dinyeper, Don
-                float maxHalfW = majorRiver ? 2.85f : 1.75f;
-                for (int i = 0; i < dense.Count; i++)
+                for (int i = 0; i < N; i++)
                 {
-                    float frac = (float)i / (dense.Count - 1);
-                    float halfW = Mathf.Lerp(0.65f, maxHalfW, Mathf.Sqrt(frac));
+                    float frac = (float)i / (N - 1);
+                    float halfW = Mathf.Lerp(0.62f, maxHalfW, Mathf.Sqrt(frac));
                     Vector3 p = dense[i];
-                    if (i > 0) distAcc += Vector3.Distance(dense[i - 1], p);
-                    Vector3 dir = i == 0 ? (dense[1] - p) : (i == dense.Count - 1 ? (p - dense[i - 1]) : (dense[i + 1] - dense[i - 1]));
+                    float wY = waterY[i];
+                    if (i > 0) distAcc += Vector3.Distance(new Vector3(dense[i - 1].x, 0f, dense[i - 1].z), new Vector3(p.x, 0f, p.z));
+                    Vector3 dir = i == 0 ? (dense[1] - p) : (i == N - 1 ? (p - dense[i - 1]) : (dense[i + 1] - dense[i - 1]));
                     dir.y = 0f;
                     if (dir.sqrMagnitude < 1e-6f) dir = Vector3.forward;
                     else dir.Normalize();
-                    RiverSamples.Add((p, dir));
+                    RiverSamples.Add((new Vector3(p.x, wY, p.z), dir));
                     Vector3 right = new Vector3(dir.z, 0f, -dir.x);
 
-                    // 4-köşeli kesit: orta akıntı düzgün su seviyesinde, dış kıyılar doğal dere yatağına gömülü!
-                    Vector3 pOL = p - right * (halfW * 1.18f);
-                    Vector3 pIL = p - right * (halfW * 0.52f);
-                    Vector3 pIR = p + right * (halfW * 0.52f);
-                    Vector3 pOR = p + right * (halfW * 1.18f);
-                    float midY = Mathf.Max(smoothY[i], terrain.SampleHeight(p) + 0.14f);
-                    pIL.y = Mathf.Max(midY, terrain.SampleHeight(pIL) + 0.10f);
-                    pIR.y = Mathf.Max(midY, terrain.SampleHeight(pIR) + 0.10f);
-                    pOL.y = Mathf.Min(pIL.y - 0.08f, terrain.SampleHeight(pOL) + 0.04f);
-                    pOR.y = Mathf.Min(pIR.y - 0.08f, terrain.SampleHeight(pOR) + 0.04f);
+                    // Tamamen yatay su yüzeyi: oyulmuş iki kıyı arasına tam sığar!
+                    float meshHalfW = halfW * 1.42f;
+                    Vector3 pOL = new Vector3(p.x - right.x * meshHalfW,        wY, p.z - right.z * meshHalfW);
+                    Vector3 pIL = new Vector3(p.x - right.x * (halfW * 0.55f),  wY, p.z - right.z * (halfW * 0.55f));
+                    Vector3 pIR = new Vector3(p.x + right.x * (halfW * 0.55f),  wY, p.z + right.z * (halfW * 0.55f));
+                    Vector3 pOR = new Vector3(p.x + right.x * meshHalfW,        wY, p.z + right.z * meshHalfW);
 
                     verts.Add(pOL); verts.Add(pIL); verts.Add(pIR); verts.Add(pOR);
                     float vCoord = distAcc * 0.055f;
                     uvs.Add(new Vector2(0.00f, vCoord));
-                    uvs.Add(new Vector2(0.32f, vCoord));
-                    uvs.Add(new Vector2(0.68f, vCoord));
+                    uvs.Add(new Vector2(0.30f, vCoord));
+                    uvs.Add(new Vector2(0.70f, vCoord));
                     uvs.Add(new Vector2(1.00f, vCoord));
 
                     if (i > 0)
@@ -897,6 +1003,10 @@ namespace Fetih.EditorTools
                     }
                 }
             }
+
+            // Oyulmuş tüm 20 nehir vadisini tek seferde TerrainData'ya yaz!
+            td.SetHeights(0, 0, hGrid);
+            Debug.Log($"[Fetih RIVERS] 20 vadi-takipli nehir oyuldu! UphillViolations={uphillViolations}");
 
             Directory.CreateDirectory("Assets/Generated/Meshes");
             string rMeshPath = "Assets/Generated/Meshes/FetihRiversMesh.asset";
@@ -1009,12 +1119,12 @@ namespace Fetih.EditorTools
                 var go = new GameObject($"City_{c.displayName}");
                 go.transform.SetParent(root.transform);
                 bool isMajor = c.tier != CityTier.Town;
-                float wallR = c.id == "konstantiniyye" ? 13.5f : (c.id == "galata" ? 7.6f : (isMajor ? 12.6f : 10.0f));
-                float maxSearch = (c.id == "konstantiniyye" || c.id == "galata") ? 14f : 28f;
-                float minSpacing = (c.id == "konstantiniyye" || c.id == "galata") ? 20f : 22f;
+                float wallR = c.id == "konstantiniyye" ? 11.8f : (c.id == "galata" ? 5.6f : (isMajor ? 12.2f : 9.8f));
+                float maxSearch = (c.id == "konstantiniyye" || c.id == "galata") ? 12f : 28f;
+                float minSpacing = (c.id == "konstantiniyye" || c.id == "galata") ? 19f : 22f;
                 bool keepWestOfBosphorus = c.lat > 40.90f && c.lat < 41.35f && c.lon < 29.02f;
                 float maxZLock = c.id == "konstantiniyye" ? ((41.055f - CampaignData.LatMin) / (CampaignData.LatMax - CampaignData.LatMin)) * CampaignData.TerrainLength : 1e9f;
-                float minZLock = c.id == "galata" ? ((41.120f - CampaignData.LatMin) / (CampaignData.LatMax - CampaignData.LatMin)) * CampaignData.TerrainLength : -1e9f;
+                float minZLock = c.id == "galata" ? ((41.105f - CampaignData.LatMin) / (CampaignData.LatMax - CampaignData.LatMin)) * CampaignData.TerrainLength : -1e9f;
                 Vector3 pos = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(c.lat, c.lon, terrain), wallR, terrain, out float fitScale, maxSearch, minSpacing, keepWestOfBosphorus, minZLock, maxZLock);
                 PlacedSettlementCenters.Add(pos);
                 if (c.id == "konstantiniyye") konstPos = pos;
@@ -1061,19 +1171,19 @@ namespace Fetih.EditorTools
                 SettlementNameplate.Attach(rGo.transform, r.name, kindLabel, new Color(0.72f, 0.58f, 0.30f), false, true, 7.6f);
             }
 
-            // Boğaz'ın İki İncisi: Anadolu Hisarı (Asya yakası) & Rumeli Hisarı (Kuzey Avrupa yakası) + İsim Tabelaları
+            // Boğaz'ın İki İncisi (BOĞAZKESEN): Rumeli Hisarı (Kuzey Avrupa Boğazı) ile Anadolu Hisarı (tam karşısı Asya Boğazı!)
             var lmRoot = new GameObject("Landmarks");
             var ah = FetihMeshGen.CreateBosphorusFortress("AnadoluHisari", false, m);
             ah.transform.SetParent(lmRoot.transform);
-            ah.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.18f, 29.22f, terrain), 3.6f, terrain, out _, 14f, 18f, false);
+            ah.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.210f, 29.19f, terrain), 2.6f, terrain, out _, 10f, 15f, false);
             PlacedSettlementCenters.Add(ah.transform.position);
-            SettlementNameplate.Attach(ah.transform, "Anadolu Hisarı", "Osmanlı Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 7.6f);
+            SettlementNameplate.Attach(ah.transform, "Anadolu Hisarı", "Osmanlı Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 6.0f);
 
             var rh = FetihMeshGen.CreateBosphorusFortress("RumeliHisari", true, m);
             rh.transform.SetParent(lmRoot.transform);
-            rh.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.23f, 28.97f, terrain), 3.8f, terrain, out _, 14f, 12f, true);
+            rh.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.215f, 28.98f, terrain), 2.8f, terrain, out _, 10f, 11f, true);
             PlacedSettlementCenters.Add(rh.transform.position);
-            SettlementNameplate.Attach(rh.transform, "Rumeli Hisarı", "Boğaz Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 8.6f);
+            SettlementNameplate.Attach(rh.transform, "Rumeli Hisarı", "Boğaz Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 6.8f);
 
             if (konstPos != Vector3.zero && galataPos != Vector3.zero)
             {

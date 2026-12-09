@@ -216,7 +216,7 @@ namespace Fetih.EditorTools
                     "Assets/Models/PolyHaven/boulder_01/boulder_01.fbx",
                     "Assets/Models/PolyHaven/boulder_01/textures/boulder_01_diff_1k.jpg",
                     "Assets/Models/PolyHaven/boulder_01/textures/boulder_01_nor_gl_1k.exr",
-                    m.rockOutcrop, 0.72f),
+                    m.rockOutcrop, 0.34f),
             };
         }
 
@@ -250,9 +250,14 @@ namespace Fetih.EditorTools
                 Bounds b = srcMesh.bounds;
                 float maxDim = Mathf.Max(0.01f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
                 float sc = (targetSize * 6.5f) / maxDim;
-                Vector3 centerOff = new Vector3(-b.center.x, -b.min.y - b.size.y * 0.14f, -b.center.z);
+                Vector3 centerOff = new Vector3(-b.center.x, -b.min.y - b.size.y * 0.36f, -b.center.z);
                 var verts = srcMesh.vertices;
-                for (int i = 0; i < verts.Length; i++) verts[i] = (verts[i] + centerOff) * sc;
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 v = (verts[i] + centerOff) * sc;
+                    v.y *= 0.48f; // Yere gömülü alçak doğal kaya kütlesi (dikey sivri diş yok!)
+                    verts[i] = v;
+                }
                 combined.vertices = verts;
                 combined.normals  = srcMesh.normals;
                 combined.tangents = srcMesh.tangents;
@@ -772,9 +777,9 @@ namespace Fetih.EditorTools
             Material bannerMat = m.factionBanners.TryGetValue(c.factionId, out var bm) ? bm : m.factionBanners["osmanli"];
             var rng = new System.Random(c.id.GetHashCode() ^ 1453);
 
-            // Gerçekçi Bannerlord şehir ölçeği (Boğaz & yarımadalar için ferah, orantılı boyut!)
+            // Gerçekçi Bannerlord şehir ölçeği (Konstantiniyye heybetli imparatorluk başkenti, Galata zarif Ceneviz koloni kalesi!)
             bool isMajor = c.tier == CityTier.GreatCity || c.tier == CityTier.Capital;
-            float baseS = c.id == "konstantiniyye" ? 0.80f : (c.id == "galata" ? 0.62f : (isMajor ? 0.82f : 0.72f));
+            float baseS = c.id == "konstantiniyye" ? 0.72f : (c.id == "galata" ? 0.46f : (isMajor ? 0.80f : 0.70f));
             float cityScale = baseS * Mathf.Clamp(fitScale, 0.62f, 1.0f);
             slot.localScale = Vector3.one * cityScale;
 
@@ -1465,8 +1470,8 @@ namespace Fetih.EditorTools
         public static GameObject CreateBosphorusFortress(string name, bool isRumeli, ArchMaterials m)
         {
             var go = new GameObject(name);
-            go.transform.localScale = Vector3.one * 0.62f;
-            BuildOrganicFortressWalls(go.transform, isRumeli ? 5.6f : 3.8f, isRumeli ? 4.8f : 3.4f, isRumeli ? 2.8f : 2.2f, 6, m.stoneDark, m.ashlar, true, name.GetHashCode(), m.wood);
+            go.transform.localScale = Vector3.one * (isRumeli ? 0.46f : 0.44f);
+            BuildOrganicFortressWalls(go.transform, isRumeli ? 5.6f : 4.2f, isRumeli ? 4.8f : 3.6f, isRumeli ? 2.8f : 2.3f, 6, m.stoneDark, m.ashlar, true, name.GetHashCode(), m.wood);
             if (isRumeli)
             {
                 AddCone(go, "Tower1", m.ashlar, 1.25f, 1.40f, 6.4f, 12, new Vector3(0, 3.0f, 4.6f));
@@ -1478,9 +1483,10 @@ namespace Fetih.EditorTools
             }
             else
             {
-                AddPart(PrimitiveType.Cube, "AnadoluKeep", go.transform, new Vector3(0, 2.4f, 0), new Vector3(3.0f, 5.4f, 3.0f), m.ashlar);
+                // Gerçek Anadolu Hisarı: 4 köşe kuleli, mazgallı, pencereli tarihî dikdörtgen iç kale (SIFIR düz küp!)
+                AddCitadelKeep(go.transform, "AnadoluKeep", Vector3.zero, new Vector3(3.4f, 4.8f, 3.2f), m.ashlar, m.stoneDark, null, m.wood, false);
             }
-            AddWavingBanner(go.transform, new Vector3(0, isRumeli ? 7.4f : 5.2f, 0), 4.6f, 0.95f, m.factionBanners["osmanli"], m.gold);
+            AddWavingBanner(go.transform, new Vector3(0, isRumeli ? 7.4f : 5.2f, 0), 4.0f, 0.78f, m.factionBanners["osmanli"], m.gold);
             return go;
         }
 

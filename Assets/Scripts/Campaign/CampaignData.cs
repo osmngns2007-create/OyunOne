@@ -139,8 +139,8 @@ namespace Fetih.Campaign
             new() { id = "trabzon",       displayName = "Trabzon",          factionId = "trabzon",     lat = 41.00f, lon = 39.73f, tier = CityTier.Capital,   garrison = 2600, taxPerMonth = 52, isPort = true, archStyle = "byzantine" },
 
             // ---- BİZANS, LATİN, BALKAN, ADALAR VE KIRIM / KARADENİZ ----
-            new() { id = "konstantiniyye",displayName = "Konstantiniyye",   factionId = "bizans",      lat = 41.015f,lon = 28.78f, tier = CityTier.GreatCity, garrison = 7500, taxPerMonth = 135, isPort = true, archStyle = "byzantine" },
-            new() { id = "galata",        displayName = "Galata",           factionId = "ceneviz",     lat = 41.145f,lon = 28.94f, tier = CityTier.Town,      garrison = 1200, taxPerMonth = 46, isPort = true, archStyle = "crusader" },
+            new() { id = "konstantiniyye",displayName = "Konstantiniyye",   factionId = "bizans",      lat = 41.008f,lon = 28.80f, tier = CityTier.GreatCity, garrison = 7500, taxPerMonth = 135, isPort = true, archStyle = "byzantine" },
+            new() { id = "galata",        displayName = "Galata",           factionId = "ceneviz",     lat = 41.125f,lon = 28.94f, tier = CityTier.Town,      garrison = 1200, taxPerMonth = 46, isPort = true, archStyle = "crusader" },
             new() { id = "mistra",        displayName = "Mistra",           factionId = "bizans",      lat = 37.07f, lon = 22.37f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 26, archStyle = "byzantine" },
             new() { id = "atina",         displayName = "Atina",            factionId = "venedik",     lat = 37.98f, lon = 23.73f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 30, isPort = true, archStyle = "aegean" },
             new() { id = "egriboz",       displayName = "Eğriboz",          factionId = "venedik",     lat = 38.46f, lon = 23.62f, tier = CityTier.Town,      garrison = 1800, taxPerMonth = 32, isPort = true, archStyle = "crusader" },

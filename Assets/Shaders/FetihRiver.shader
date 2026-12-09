@@ -15,7 +15,7 @@ Shader "Fetih/RiverWater"
         Tags { "RenderType"="Transparent" "Queue"="Transparent-10" "RenderPipeline"="UniversalPipeline" }
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
-        Offset -2, -2
+        Offset -1, -1
 
         Pass
         {
