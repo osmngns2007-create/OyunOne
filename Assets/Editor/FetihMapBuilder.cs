@@ -41,10 +41,10 @@ namespace Fetih.EditorTools
         private const string WaterMeshPath    = "Assets/MapData/WaterMesh.asset";
         private const string ScenePath        = "Assets/Scenes/CampaignMap.unity";
 
-        // 17 Gerçek Nehir (Enlem, Boylam koordinatları — Tuna'dan Fırat & Dicle'ye!)
+        // 20 Gerçek Nehir (Tuna Deltası'ndan Dinyester, Dinyeper, Don, Fırat & Dicle'ye!)
         private static readonly Vector2[][] RiversLL =
         {
-            new[] { new Vector2(44.50f,21.20f), new Vector2(44.62f,22.55f), new Vector2(43.98f,22.88f), new Vector2(43.75f,24.40f), new Vector2(43.88f,26.00f), new Vector2(44.20f,27.60f), new Vector2(44.50f,28.10f) }, // Tuna
+            new[] { new Vector2(44.65f,21.20f), new Vector2(44.65f,22.55f), new Vector2(43.98f,22.88f), new Vector2(43.75f,24.40f), new Vector2(43.88f,26.00f), new Vector2(44.20f,27.60f), new Vector2(45.22f,28.85f), new Vector2(45.25f,29.65f) }, // Tuna (Danube)
             new[] { new Vector2(42.20f,23.90f), new Vector2(42.14f,24.75f), new Vector2(41.98f,25.60f), new Vector2(41.68f,26.52f), new Vector2(41.20f,26.40f), new Vector2(40.70f,26.04f) }, // Meriç
             new[] { new Vector2(42.60f,26.25f), new Vector2(42.15f,26.55f), new Vector2(41.68f,26.52f) }, // Tunca
             new[] { new Vector2(42.00f,21.43f), new Vector2(41.45f,22.15f), new Vector2(41.00f,22.52f), new Vector2(40.48f,22.72f) }, // Vardar
@@ -61,6 +61,9 @@ namespace Fetih.EditorTools
             new[] { new Vector2(39.65f,43.10f), new Vector2(39.10f,41.95f), new Vector2(38.80f,40.50f), new Vector2(38.75f,39.20f) }, // Murat Nehri
             new[] { new Vector2(38.35f,39.75f), new Vector2(37.91f,40.25f), new Vector2(37.75f,41.15f), new Vector2(37.33f,42.18f), new Vector2(36.70f,42.85f), new Vector2(34.60f,43.45f) }, // Dicle (Tigris)
             new[] { new Vector2(39.55f,41.55f), new Vector2(40.05f,42.80f), new Vector2(40.12f,44.45f) }, // Aras
+            new[] { new Vector2(47.45f,29.15f), new Vector2(46.85f,29.65f), new Vector2(46.30f,30.28f) }, // Dinyester
+            new[] { new Vector2(47.45f,34.85f), new Vector2(46.95f,33.65f), new Vector2(46.60f,32.55f) }, // Dinyeper
+            new[] { new Vector2(47.45f,40.80f), new Vector2(47.22f,39.75f), new Vector2(47.12f,39.32f) }, // Don
         };
 
         // 11 Gerçek Göl (lat, lon, rxLonDeg, ryLatDeg, isSalt)
@@ -799,7 +802,7 @@ namespace Fetih.EditorTools
             saltMat.SetFloat("_FlowSpeed", 0.02f);
             EditorUtility.SetDirty(saltMat);
 
-            // 17 Gerçek Organik Kıvrımlı Nehir (Tuna, Meriç, Kızılırmak, Fırat, Dicle dahil!)
+            // 20 Gerçek Oyulmuş Nehir Yatağına Tam Oturan, İnce Kıvrımlı ve Doğal Genişleyen Akarsular!
             RiverSamples.Clear();
             var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
             for (int r = 0; r < RiversLL.Length; r++)
@@ -813,7 +816,7 @@ namespace Fetih.EditorTools
                 {
                     Vector3 p0 = worldPts[Mathf.Max(0, s - 1)], p1 = worldPts[s];
                     Vector3 p2 = worldPts[s + 1], p3 = worldPts[Mathf.Min(worldPts.Length - 1, s + 2)];
-                    int steps = Mathf.Max(8, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 5.5f));
+                    int steps = Mathf.Max(14, Mathf.CeilToInt(Vector3.Distance(p1, p2) / 2.4f));
                     for (int k = 0; k < steps; k++)
                     {
                         float t = (float)k / steps;
@@ -824,39 +827,73 @@ namespace Fetih.EditorTools
                         {
                             tang.Normalize();
                             Vector3 perp = new Vector3(tang.z, 0f, -tang.x);
-                            float meand = (Mathf.Sin((s + t) * 5.0f + r * 1.9f) * 2.8f + Mathf.Cos((s + t) * 10.5f + r * 3.1f) * 1.0f) * endFade;
+                            float meand = (Mathf.Sin((s + t) * 3.8f + r * 1.9f) * 1.45f + Mathf.Cos((s + t) * 7.5f + r * 3.1f) * 0.55f) * endFade;
                             p += perp * meand;
                         }
-                        p.y = terrain.SampleHeight(p) + 0.28f;
-                        if (p.y > CampaignData.SeaLevelY - 0.12f) dense.Add(p);
+                        float th = terrain.SampleHeight(p);
+                        p.y = th + 0.16f;
+                        if (th > CampaignData.SeaLevelY - 0.18f) dense.Add(p);
                     }
                 }
-                if (dense.Count < 2) continue;
+                if (dense.Count < 3) continue;
+
+                // 5-noktalı yükseklik yumuşatma — nehir asla tepelerde kırık zıplamaz, pürüzsüz akar!
+                float[] smoothY = new float[dense.Count];
+                for (int i = 0; i < dense.Count; i++)
+                {
+                    float sum = 0f; int cnt = 0;
+                    for (int k = -2; k <= 2; k++)
+                    {
+                        int j = Mathf.Clamp(i + k, 0, dense.Count - 1);
+                        sum += dense[j].y; cnt++;
+                    }
+                    smoothY[i] = Mathf.Max(dense[i].y, sum / cnt);
+                }
 
                 int baseIdx = verts.Count;
                 float distAcc = 0f;
-                bool majorRiver = (r == 0 || r == 1 || r == 7 || r == 13 || r == 15); // Tuna, Meriç, Kızılırmak, Fırat, Dicle
-                float maxHalfW = majorRiver ? 2.4f : 1.55f;
+                bool majorRiver = (r == 0 || r == 1 || r == 7 || r == 13 || r == 15 || r == 18 || r == 19); // Tuna, Meriç, Kızılırmak, Fırat, Dicle, Dinyeper, Don
+                float maxHalfW = majorRiver ? 2.85f : 1.75f;
                 for (int i = 0; i < dense.Count; i++)
                 {
                     float frac = (float)i / (dense.Count - 1);
-                    float halfW = Mathf.Lerp(0.70f, maxHalfW, Mathf.Sqrt(frac));
+                    float halfW = Mathf.Lerp(0.65f, maxHalfW, Mathf.Sqrt(frac));
                     Vector3 p = dense[i];
                     if (i > 0) distAcc += Vector3.Distance(dense[i - 1], p);
                     Vector3 dir = i == 0 ? (dense[1] - p) : (i == dense.Count - 1 ? (p - dense[i - 1]) : (dense[i + 1] - dense[i - 1]));
-                    dir.y = 0f; dir.Normalize();
+                    dir.y = 0f;
+                    if (dir.sqrMagnitude < 1e-6f) dir = Vector3.forward;
+                    else dir.Normalize();
                     RiverSamples.Add((p, dir));
                     Vector3 right = new Vector3(dir.z, 0f, -dir.x);
-                    Vector3 pL = p - right * halfW, pR = p + right * halfW;
-                    float baseY = Mathf.Max(p.y, Mathf.Max(terrain.SampleHeight(pL), terrain.SampleHeight(pR)) + 0.28f);
-                    pL.y = baseY; pR.y = baseY;
-                    verts.Add(pL); verts.Add(pR);
-                    uvs.Add(new Vector2(0f, distAcc * 0.05f)); uvs.Add(new Vector2(1f, distAcc * 0.05f));
+
+                    // 4-köşeli kesit: orta akıntı düzgün su seviyesinde, dış kıyılar doğal dere yatağına gömülü!
+                    Vector3 pOL = p - right * (halfW * 1.18f);
+                    Vector3 pIL = p - right * (halfW * 0.52f);
+                    Vector3 pIR = p + right * (halfW * 0.52f);
+                    Vector3 pOR = p + right * (halfW * 1.18f);
+                    float midY = Mathf.Max(smoothY[i], terrain.SampleHeight(p) + 0.14f);
+                    pIL.y = Mathf.Max(midY, terrain.SampleHeight(pIL) + 0.10f);
+                    pIR.y = Mathf.Max(midY, terrain.SampleHeight(pIR) + 0.10f);
+                    pOL.y = Mathf.Min(pIL.y - 0.08f, terrain.SampleHeight(pOL) + 0.04f);
+                    pOR.y = Mathf.Min(pIR.y - 0.08f, terrain.SampleHeight(pOR) + 0.04f);
+
+                    verts.Add(pOL); verts.Add(pIL); verts.Add(pIR); verts.Add(pOR);
+                    float vCoord = distAcc * 0.055f;
+                    uvs.Add(new Vector2(0.00f, vCoord));
+                    uvs.Add(new Vector2(0.32f, vCoord));
+                    uvs.Add(new Vector2(0.68f, vCoord));
+                    uvs.Add(new Vector2(1.00f, vCoord));
+
                     if (i > 0)
                     {
-                        int c0 = baseIdx + (i - 1) * 2;
-                        tris.Add(c0); tris.Add(c0 + 2); tris.Add(c0 + 1);
-                        tris.Add(c0 + 1); tris.Add(c0 + 2); tris.Add(c0 + 3);
+                        int c0 = baseIdx + (i - 1) * 4;
+                        int c1 = baseIdx + i * 4;
+                        for (int q = 0; q < 3; q++)
+                        {
+                            tris.Add(c0 + q);     tris.Add(c1 + q);     tris.Add(c0 + q + 1);
+                            tris.Add(c0 + q + 1); tris.Add(c1 + q);     tris.Add(c1 + q + 1);
+                        }
                     }
                 }
             }
@@ -972,11 +1009,13 @@ namespace Fetih.EditorTools
                 var go = new GameObject($"City_{c.displayName}");
                 go.transform.SetParent(root.transform);
                 bool isMajor = c.tier != CityTier.Town;
-                float wallR = c.id == "konstantiniyye" ? 16.5f : (isMajor ? 15.0f : 11.8f);
-                float maxSearch = (c.id == "konstantiniyye" || c.id == "galata") ? 18f : 28f;
-                float minSpacing = (c.id == "konstantiniyye" || c.id == "galata") ? 23f : 22f;
+                float wallR = c.id == "konstantiniyye" ? 13.5f : (c.id == "galata" ? 7.6f : (isMajor ? 12.6f : 10.0f));
+                float maxSearch = (c.id == "konstantiniyye" || c.id == "galata") ? 14f : 28f;
+                float minSpacing = (c.id == "konstantiniyye" || c.id == "galata") ? 20f : 22f;
                 bool keepWestOfBosphorus = c.lat > 40.90f && c.lat < 41.35f && c.lon < 29.02f;
-                Vector3 pos = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(c.lat, c.lon, terrain), wallR, terrain, out float fitScale, maxSearch, minSpacing, keepWestOfBosphorus);
+                float maxZLock = c.id == "konstantiniyye" ? ((41.055f - CampaignData.LatMin) / (CampaignData.LatMax - CampaignData.LatMin)) * CampaignData.TerrainLength : 1e9f;
+                float minZLock = c.id == "galata" ? ((41.120f - CampaignData.LatMin) / (CampaignData.LatMax - CampaignData.LatMin)) * CampaignData.TerrainLength : -1e9f;
+                Vector3 pos = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(c.lat, c.lon, terrain), wallR, terrain, out float fitScale, maxSearch, minSpacing, keepWestOfBosphorus, minZLock, maxZLock);
                 PlacedSettlementCenters.Add(pos);
                 if (c.id == "konstantiniyye") konstPos = pos;
                 if (c.id == "galata") galataPos = pos;
@@ -1022,19 +1061,19 @@ namespace Fetih.EditorTools
                 SettlementNameplate.Attach(rGo.transform, r.name, kindLabel, new Color(0.72f, 0.58f, 0.30f), false, true, 7.6f);
             }
 
-            // Boğaz'ın İki İncisi: Anadolu Hisarı (Asya yakası) & Rumeli Hisarı (Avrupa yakası) + İsim Tabelaları
+            // Boğaz'ın İki İncisi: Anadolu Hisarı (Asya yakası) & Rumeli Hisarı (Kuzey Avrupa yakası) + İsim Tabelaları
             var lmRoot = new GameObject("Landmarks");
             var ah = FetihMeshGen.CreateBosphorusFortress("AnadoluHisari", false, m);
             ah.transform.SetParent(lmRoot.transform);
-            ah.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.15f, 29.22f, terrain), 4.2f, terrain, out _, 16f, 18f, false);
+            ah.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.18f, 29.22f, terrain), 3.6f, terrain, out _, 14f, 18f, false);
             PlacedSettlementCenters.Add(ah.transform.position);
-            SettlementNameplate.Attach(ah.transform, "Anadolu Hisarı", "Osmanlı Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 8.8f);
+            SettlementNameplate.Attach(ah.transform, "Anadolu Hisarı", "Osmanlı Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 7.6f);
 
             var rh = FetihMeshGen.CreateBosphorusFortress("RumeliHisari", true, m);
             rh.transform.SetParent(lmRoot.transform);
-            rh.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.25f, 28.84f, terrain), 4.6f, terrain, out _, 16f, 13f, true);
+            rh.transform.position = FindCityFootprintOnDryLand(CampaignData.LatLonToWorld(41.23f, 28.97f, terrain), 3.8f, terrain, out _, 14f, 12f, true);
             PlacedSettlementCenters.Add(rh.transform.position);
-            SettlementNameplate.Attach(rh.transform, "Rumeli Hisarı", "Boğaz Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 10.2f);
+            SettlementNameplate.Attach(rh.transform, "Rumeli Hisarı", "Boğaz Kalesi", new Color(0.74f, 0.14f, 0.14f), false, true, 8.6f);
 
             if (konstPos != Vector3.zero && galataPos != Vector3.zero)
             {
@@ -1043,18 +1082,18 @@ namespace Fetih.EditorTools
                 if (distKG > 18f && distKG < 48f)
                 {
                     Vector3 nDir = dirKG / distKG;
-                    Vector3 pA = konstPos + nDir * 12.0f;
-                    Vector3 pB = galataPos - nDir * 8.0f;
+                    Vector3 pA = konstPos + nDir * 10.5f;
+                    Vector3 pB = galataPos - nDir * 6.5f;
                     Vector3 midC = (pA + pB) * 0.5f;
                     if (terrain.SampleHeight(midC) < CampaignData.SeaLevelY + 0.15f)
                     {
-                        midC.y = CampaignData.SeaLevelY + 0.35f;
+                        midC.y = CampaignData.SeaLevelY + 0.30f;
                         var chain = GameObject.CreatePrimitive(PrimitiveType.Cube);
                         chain.name = "HalicZinciri";
                         Object.DestroyImmediate(chain.GetComponent<Collider>());
                         chain.transform.SetParent(lmRoot.transform);
                         chain.transform.position = midC;
-                        chain.transform.localScale = new Vector3(0.28f, 0.20f, Vector3.Distance(pA, pB));
+                        chain.transform.localScale = new Vector3(0.24f, 0.18f, Vector3.Distance(pA, pB));
                         chain.transform.LookAt(new Vector3(pB.x, midC.y, pB.z));
                         chain.GetComponent<Renderer>().sharedMaterial = m.iron;
                     }
@@ -1075,15 +1114,16 @@ namespace Fetih.EditorTools
         /// Kıyı ve yarımada şehirlerinin (Trabzon, Gelibolu, Konstantiniyye, Galata, Rodos vb.) SURLARININ %100'ünün
         /// kuru karaya oturmasını sağlar; Boğaz'ın karşı yakasına sıçramasını ve diğer şehirlerle çakışmasını %100 engeller!
         /// </summary>
-        private static Vector3 FindCityFootprintOnDryLand(Vector3 p, float wallRadius, Terrain terrain, out float fitScale, float maxSearch = 26f, float minCitySpacing = 18f, bool keepWestOfBosphorus = false)
+        private static Vector3 FindCityFootprintOnDryLand(Vector3 p, float wallRadius, Terrain terrain, out float fitScale, float maxSearch = 26f, float minCitySpacing = 18f, bool keepWestOfBosphorus = false, float minZLock = -1e9f, float maxZLock = 1e9f)
         {
             fitScale = 1.0f;
-            float bosphorusMaxX = ((28.995f - CampaignData.LonMin) / (CampaignData.LonMax - CampaignData.LonMin)) * CampaignData.TerrainWidth;
+            float bosphorusMaxX = ((29.015f - CampaignData.LonMin) / (CampaignData.LonMax - CampaignData.LonMin)) * CampaignData.TerrainWidth;
 
             bool IsValidPos(Vector3 c, float rCheck)
             {
                 if (c.x < 18f || c.x > CampaignData.TerrainWidth - 18f || c.z < 18f || c.z > CampaignData.TerrainLength - 18f) return false;
-                if (keepWestOfBosphorus && c.x + rCheck * 0.45f > bosphorusMaxX) return false;
+                if (keepWestOfBosphorus && c.x + rCheck * 0.40f > bosphorusMaxX) return false;
+                if (c.z < minZLock || c.z > maxZLock) return false;
                 float min2 = minCitySpacing * minCitySpacing;
                 for (int i = 0; i < PlacedSettlementCenters.Count; i++)
                 {
@@ -1241,7 +1281,8 @@ namespace Fetih.EditorTools
                 (36.15f, 32.80f, "karaman"), (35.85f, 34.60f, "kibris"),  (42.20f, 29.40f, "osmanli"),
                 (42.45f, 32.80f, "candar"),  (42.30f, 35.60f, "candar"),  (41.55f, 38.40f, "trabzon"),
                 (41.35f, 39.65f, "trabzon"), (38.28f, 25.95f, "ceneviz"), (39.85f, 23.60f, "osmanli"),
-                (35.75f, 25.10f, "venedik"),
+                (35.75f, 25.10f, "venedik"), (44.35f, 34.80f, "ceneviz"), (44.45f, 32.90f, "kirim"),
+                (45.85f, 36.85f, "ceneviz"), (45.30f, 30.80f, "osmanli"),
             };
             for (int i = 0; i < ships.Length; i++)
             {
@@ -1344,6 +1385,7 @@ namespace Fetih.EditorTools
                 ("Dulkadir_Atli",        "dulkadir",  37.50f, 36.90f, 36.35f, 37.08f),
                 ("Karakoyunlu_Devriye",  "karakoyunlu",38.55f, 43.45f, 39.10f, 43.20f),
                 ("Sirp_Sovalyeleri",     "sirp",      42.68f, 21.50f, 43.25f, 21.85f),
+                ("Kirim_Atli_Akincilari","kirim",     45.10f, 34.10f, 45.95f, 33.85f),
             };
             foreach (var r in routes)
             {

@@ -86,6 +86,6 @@ Material:
     - _MacroNormalStr: 0.72
     m_Colors:
     - _HazeColor: {r: 0.64, g: 0.76, b: 0.87, a: 1}
-    - _TerrainSize: {r: 2600, g: 40, b: 1340, a: 0}
+    - _TerrainSize: {r: 2960, g: 40, b: 2000, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

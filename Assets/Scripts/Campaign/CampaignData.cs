@@ -33,15 +33,15 @@ namespace Fetih.Campaign
 
     public static class CampaignData
     {
-        // Gerçek Dünya Coğrafi Sınırları: Adriyatik/Balkanlar -> Doğu Anadolu (Akkoyunlu / Van / Ağrı)
+        // Gerçek Dünya Coğrafi Sınırları: Adriyatik/Balkanlar -> Doğu Anadolu + Kırım & Azak Denizi!
         public const float LonMin = 19.0f;
         public const float LonMax = 44.5f;
         public const float LatMin = 34.5f;
-        public const float LatMax = 44.5f;
+        public const float LatMax = 47.5f;
 
-        // Unity Terrain gerçek dünya ölçüleri (metre) — ~1.94:1 gerçek en-boy oranıyla birebir!
-        public const float TerrainWidth  = 2600f;
-        public const float TerrainLength = 1340f;
+        // Unity Terrain gerçek dünya ölçüleri (metre) — Boğazlara ve Kırım'a ferah alan sağlayan büyütülmüş ölçek!
+        public const float TerrainWidth  = 2960f;
+        public const float TerrainLength = 2000f;
         public const float TerrainHeight = 40f;
 
         // Oynanabilir Bannerlord dağ dengesi: deniz 10m, ovalar ferah ve düz, zirveler ~37m (abartısız, doğal!)
@@ -95,6 +95,7 @@ namespace Fetih.Campaign
             ["kibris"]      = ("Kıbrıs Krallığı",                new Color(0.78f, 0.66f, 0.30f)),
             ["sirp"]        = ("Sırp Despotluğu",                new Color(0.74f, 0.58f, 0.14f)),
             ["arnavut"]     = ("Arnavut Beylikleri",             new Color(0.62f, 0.16f, 0.16f)),
+            ["kirim"]       = ("Kırım Hanlığı (Hacı Giray)",     new Color(0.16f, 0.52f, 0.80f)),
         };
 
         // 36 Tarihî Başkent, Kale ve Liman Şehri (Birebir Gerçek GPS Enlem/Boylam!)
@@ -137,9 +138,9 @@ namespace Fetih.Campaign
             new() { id = "halep",         displayName = "Halep",            factionId = "memluk",      lat = 36.20f, lon = 37.13f, tier = CityTier.GreatCity, garrison = 4800, taxPerMonth = 78, archStyle = "seljuk" },
             new() { id = "trabzon",       displayName = "Trabzon",          factionId = "trabzon",     lat = 41.00f, lon = 39.73f, tier = CityTier.Capital,   garrison = 2600, taxPerMonth = 52, isPort = true, archStyle = "byzantine" },
 
-            // ---- BİZANS, LATİN, BALKAN VE ADALAR ----
-            new() { id = "konstantiniyye",displayName = "Konstantiniyye",   factionId = "bizans",      lat = 41.115f,lon = 28.68f, tier = CityTier.GreatCity, garrison = 7500, taxPerMonth = 135, isPort = true, archStyle = "byzantine" },
-            new() { id = "galata",        displayName = "Galata",           factionId = "ceneviz",     lat = 41.165f,lon = 28.92f, tier = CityTier.Town,      garrison = 1200, taxPerMonth = 46, isPort = true, archStyle = "crusader" },
+            // ---- BİZANS, LATİN, BALKAN, ADALAR VE KIRIM / KARADENİZ ----
+            new() { id = "konstantiniyye",displayName = "Konstantiniyye",   factionId = "bizans",      lat = 41.015f,lon = 28.78f, tier = CityTier.GreatCity, garrison = 7500, taxPerMonth = 135, isPort = true, archStyle = "byzantine" },
+            new() { id = "galata",        displayName = "Galata",           factionId = "ceneviz",     lat = 41.145f,lon = 28.94f, tier = CityTier.Town,      garrison = 1200, taxPerMonth = 46, isPort = true, archStyle = "crusader" },
             new() { id = "mistra",        displayName = "Mistra",           factionId = "bizans",      lat = 37.07f, lon = 22.37f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 26, archStyle = "byzantine" },
             new() { id = "atina",         displayName = "Atina",            factionId = "venedik",     lat = 37.98f, lon = 23.73f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 30, isPort = true, archStyle = "aegean" },
             new() { id = "egriboz",       displayName = "Eğriboz",          factionId = "venedik",     lat = 38.46f, lon = 23.62f, tier = CityTier.Town,      garrison = 1800, taxPerMonth = 32, isPort = true, archStyle = "crusader" },
@@ -150,6 +151,14 @@ namespace Fetih.Campaign
             new() { id = "novobrdo",      displayName = "Novo Brdo",        factionId = "sirp",        lat = 42.62f, lon = 21.43f, tier = CityTier.Town,      garrison = 2400, taxPerMonth = 40, archStyle = "byzantine" },
             new() { id = "nis",           displayName = "Niş",              factionId = "sirp",        lat = 43.32f, lon = 21.90f, tier = CityTier.Capital,   garrison = 2800, taxPerMonth = 36, archStyle = "byzantine" },
             new() { id = "kroya",         displayName = "Akçahisar",        factionId = "arnavut",     lat = 41.51f, lon = 19.79f, tier = CityTier.Capital,   garrison = 2300, taxPerMonth = 22, archStyle = "crusader" },
+
+            // ---- KIRIM HANLIĞI & KUZEY KARADENİZ (Fatih'in 1475 Kırım Seferi Hedefleri!) ----
+            new() { id = "bahcesaray",    displayName = "Bahçesaray (Solhat)",factionId = "kirim",     lat = 44.82f, lon = 33.92f, tier = CityTier.Capital,   garrison = 4200, taxPerMonth = 62, archStyle = "ottoman" },
+            new() { id = "kefe",          displayName = "Kefe (Caffa)",     factionId = "ceneviz",     lat = 45.05f, lon = 35.34f, tier = CityTier.GreatCity, garrison = 3400, taxPerMonth = 78, isPort = true, archStyle = "crusader" },
+            new() { id = "gozleve",       displayName = "Gözleve",          factionId = "kirim",       lat = 45.22f, lon = 33.42f, tier = CityTier.Town,      garrison = 1800, taxPerMonth = 36, isPort = true, archStyle = "ottoman" },
+            new() { id = "kerc",          displayName = "Kerç",             factionId = "ceneviz",     lat = 45.34f, lon = 36.28f, tier = CityTier.Town,      garrison = 1600, taxPerMonth = 32, isPort = true, archStyle = "crusader" },
+            new() { id = "azak",          displayName = "Azak (Tana)",      factionId = "venedik",     lat = 47.06f, lon = 39.54f, tier = CityTier.Town,      garrison = 2100, taxPerMonth = 44, isPort = true, archStyle = "crusader" },
+            new() { id = "akkerman",      displayName = "Akkerman",         factionId = "ceneviz",     lat = 46.20f, lon = 30.26f, tier = CityTier.Town,      garrison = 2200, taxPerMonth = 42, isPort = true, archStyle = "crusader" },
         };
 
         // 32 Kırsal Köy, İpek Yolu Kervansarayı, Yel Değirmeni ve Dağ Geçidi Kalesi!
@@ -187,6 +196,10 @@ namespace Fetih.Campaign
             new() { name = "Vidin",              lat = 43.99f, lon = 22.88f, kind = VillageKind.PassFort },
             new() { name = "Tırnova",            lat = 43.08f, lon = 25.63f, kind = VillageKind.FarmingVillage },
             new() { name = "Çeşme",              lat = 38.32f, lon = 26.30f, kind = VillageKind.WindmillVillage },
+            new() { name = "Orkapı (Perekop)",   lat = 46.14f, lon = 33.68f, kind = VillageKind.PassFort },
+            new() { name = "Sudak Kalesi",       lat = 44.86f, lon = 34.96f, kind = VillageKind.PassFort },
+            new() { name = "Kırım Kervansarayı", lat = 45.45f, lon = 34.38f, kind = VillageKind.Caravanserai },
+            new() { name = "Kili Limanı",        lat = 45.46f, lon = 29.26f, kind = VillageKind.FarmingVillage },
         };
     }
 }

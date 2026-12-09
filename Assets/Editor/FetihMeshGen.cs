@@ -153,6 +153,7 @@ namespace Fetih.EditorTools
                 ("ceneviz", "banner_genoa.png"), ("venedik", "banner_venice.png"),
                 ("rodos", "banner_knights.png"), ("kibris", "banner_kibris.png"),
                 ("sirp", "banner_serbia.png"), ("arnavut", "banner_arnavut.png"),
+                ("kirim", "banner_kirim.png"),
             };
             foreach (var bf in bannerFiles)
             {
@@ -771,9 +772,10 @@ namespace Fetih.EditorTools
             Material bannerMat = m.factionBanners.TryGetValue(c.factionId, out var bm) ? bm : m.factionBanners["osmanli"];
             var rng = new System.Random(c.id.GetHashCode() ^ 1453);
 
-            // Büyük, heybetli, gerçekçi Bannerlord şehir ölçeği (dar yarımada/ada şehirlerinde tam karaya sığacak fitScale!)
+            // Gerçekçi Bannerlord şehir ölçeği (Boğaz & yarımadalar için ferah, orantılı boyut!)
             bool isMajor = c.tier == CityTier.GreatCity || c.tier == CityTier.Capital;
-            float cityScale = (c.id == "konstantiniyye" ? 0.96f : (isMajor ? 0.98f : 0.86f)) * Mathf.Clamp(fitScale, 0.58f, 1.0f);
+            float baseS = c.id == "konstantiniyye" ? 0.80f : (c.id == "galata" ? 0.62f : (isMajor ? 0.82f : 0.72f));
+            float cityScale = baseS * Mathf.Clamp(fitScale, 0.62f, 1.0f);
             slot.localScale = Vector3.one * cityScale;
 
             // Arnavut kaldırımlı taş şehir zemini (sadece surların İÇİNE tam oturur — denize/göle taşmaz!)
@@ -798,8 +800,8 @@ namespace Fetih.EditorTools
             else if (c.archStyle == "ottoman") BuildOttomanMetropolis(slot, m, bannerMat, isMajor, rng, plazaRx, plazaRz);
             else                               BuildFortressMetropolis(slot, m, bannerMat, c.archStyle == "byzantine", isMajor, rng, plazaRx, plazaRz);
 
-            // HER ŞEHRİN ETRAFINDA DENİZ + GÖL + NEHİR + EĞİM KONTROLLÜ YOĞUN VAROŞ MAHALLELERİ!
-            ScatterOuterSuburbs(slot, plazaRx + 1.8f, plazaRx + (isMajor ? 14.5f : 10.5f), isMajor ? 82 : 48, m, rng, terrain, isDryLandSafe);
+            // Tarihî gerçekçilik: Ortaçağ'da yaşam surların İÇİNDEYDİ; sur dışında sadece ana kapı önünde birkaç kervan/pazar çadırı!
+            ScatterOuterSuburbs(slot, plazaRx + 1.8f, plazaRx + 4.8f, isMajor ? 4 : 2, m, rng, terrain, isDryLandSafe);
 
             if (c.isPort) AddHarborDistrict(slot, plazaRz + 0.5f, m, terrain);
         }
@@ -1065,14 +1067,8 @@ namespace Fetih.EditorTools
 
                 Vector3 pos = new Vector3(localXZ.x, localY, localXZ.z);
                 float yaw = baseA * Mathf.Rad2Deg + (float)(rng.NextDouble() * 22.0 - 11.0);
-                if (placed % 8 == 0 && d < minR + 5.0f)
-                {
-                    AddCone(p.gameObject, "MarketTent", (placed % 16 == 0) ? m.tentCrimson : m.tentCream, 0.08f, 1.28f, 1.35f, 4, pos + Vector3.up * 0.68f);
-                }
-                else
-                {
-                    FetihMedievalKit.SpawnCivHouse(p, pos, yaw, _activeCiv, true, rng);
-                }
+                // Surlar dışında dağınık mahalle YOK — yalnızca kapı önünde kervan/pazar çadırları!
+                AddCone(p.gameObject, "MarketTent", (placed % 2 == 0) ? m.tentCream : m.tentCrimson, 0.08f, 1.05f, 1.15f, 4, pos + Vector3.up * 0.58f);
                 placed++;
             }
         }
@@ -1322,12 +1318,7 @@ namespace Fetih.EditorTools
 
             if (lm.kind == VillageKind.Caravanserai)
             {
-                AddPart(PrimitiveType.Cube, "WallN", go.transform, new Vector3(0, 0.7f,  3.8f), new Vector3(8.0f, 3.8f, 0.75f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "WallS", go.transform, new Vector3(0, 0.7f, -3.8f), new Vector3(8.0f, 3.8f, 0.75f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "WallE", go.transform, new Vector3( 3.8f, 0.7f, 0), new Vector3(0.75f, 3.8f, 7.6f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "WallW", go.transform, new Vector3(-3.8f, 0.7f, 0), new Vector3(0.75f, 3.8f, 7.6f), m.seljukStone);
-                AddPart(PrimitiveType.Cube, "TacKapi", go.transform, new Vector3(0, 1.5f, -4.2f), new Vector3(2.2f, 4.4f, 1.2f), m.ashlar);
-                FetihMedievalKit.SpawnCivHouse(go.transform, new Vector3(0f, 0f, 0.8f), 0f, CivStyle.Anatolian, false, rng);
+                BuildDetailedCaravanserai(go.transform, m);
             }
             else if (lm.kind == VillageKind.PassFort)
             {
@@ -1388,10 +1379,93 @@ namespace Fetih.EditorTools
         // ============================================================
         //  3) BOĞAZ HİSARLARI, KÖPRÜ, KADIRGA, MARTI & SÜVARİ BİRLİKLERİ
         // ============================================================
+        // ---- Müze Kalitesinde Anadolu Selçuklu / Osmanlı Sultan Hanı Kervansarayı! ----
+        // 12 payanda burçlu yüksek kesme taş duvarlar + mukarnaslı anıtsal Taç Kapı + revaklı avlu + ortada 4 kemerli kubbeli Köşk Mescid + tonozlu fener-kubbeli kışlık kapalı han + kervan çadırları!
+        private static void BuildDetailedCaravanserai(Transform root, ArchMaterials m)
+        {
+            float w = 9.4f, d = 11.4f, h = 3.1f;
+            float hw = w * 0.5f, hd = d * 0.5f;
+
+            // Arnavut kaldırımlı iç avlu zemini & şevli temel
+            AddPart(PrimitiveType.Cube, "HanPlinth", root, new Vector3(0f, -1.4f, 0f), new Vector3(w + 1.0f, 3.1f, d + 1.0f), m.stoneDark);
+            AddPart(PrimitiveType.Cube, "HanCourtyard", root, new Vector3(0f, 0.16f, -1.0f), new Vector3(w - 0.8f, 0.12f, d - 0.8f), m.cobblePlaza);
+
+            // 4 Yüksek Kesme Taş Dış Kale Duvarı + üst taş silme + ince mazgallar
+            AddPart(PrimitiveType.Cube, "WallN", root, new Vector3(0f, h * 0.5f,  hd), new Vector3(w + 0.4f, h, 0.68f), m.seljukStone);
+            AddPart(PrimitiveType.Cube, "WallS_L", root, new Vector3(-hw * 0.62f, h * 0.5f, -hd), new Vector3(w * 0.38f, h, 0.68f), m.seljukStone);
+            AddPart(PrimitiveType.Cube, "WallS_R", root, new Vector3( hw * 0.62f, h * 0.5f, -hd), new Vector3(w * 0.38f, h, 0.68f), m.seljukStone);
+            AddPart(PrimitiveType.Cube, "WallE", root, new Vector3( hw, h * 0.5f, 0f), new Vector3(0.68f, h, d + 0.4f), m.seljukStone);
+            AddPart(PrimitiveType.Cube, "WallW", root, new Vector3(-hw, h * 0.5f, 0f), new Vector3(0.68f, h, d + 0.4f), m.seljukStone);
+
+            // Duvar üst kornişi + ince tarihî mazgallar
+            AddPart(PrimitiveType.Cube, "TrimN", root, new Vector3(0f, h + 0.08f,  hd), new Vector3(w + 0.6f, 0.18f, 0.86f), m.ashlar);
+            AddPart(PrimitiveType.Cube, "TrimE", root, new Vector3( hw, h + 0.08f, 0f), new Vector3(0.86f, 0.18f, d + 0.6f), m.ashlar);
+            AddPart(PrimitiveType.Cube, "TrimW", root, new Vector3(-hw, h + 0.08f, 0f), new Vector3(0.86f, 0.18f, d + 0.6f), m.ashlar);
+            for (int k = -4; k <= 4; k++)
+            {
+                AddPart(PrimitiveType.Cube, "MerlonE", root, new Vector3( hw, h + 0.28f, k * 1.15f), new Vector3(0.32f, 0.32f, 0.48f), m.seljukStone);
+                AddPart(PrimitiveType.Cube, "MerlonW", root, new Vector3(-hw, h + 0.28f, k * 1.15f), new Vector3(0.32f, 0.32f, 0.48f), m.seljukStone);
+            }
+            for (int k = -3; k <= 3; k++)
+                AddPart(PrimitiveType.Cube, "MerlonN", root, new Vector3(k * 1.15f, h + 0.28f, hd), new Vector3(0.48f, 0.32f, 0.32f), m.seljukStone);
+
+            // 12 Çokgen/Silindirik Selçuklu Payanda Burcu (4 köşe + yan duvar payandaları — Sultan Hanı silueti!)
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sz = -1; sz <= 1; sz += 2)
+                    AddCone(root.gameObject, "CornerButtress", m.ashlar, 0.56f, 0.68f, h + 0.7f, 8, new Vector3(sx * (hw + 0.15f), (h + 0.5f) * 0.5f, sz * (hd + 0.15f)));
+                for (int k = -1; k <= 1; k++)
+                    AddCone(root.gameObject, "SideButtress", m.stoneDark, 0.42f, 0.54f, h + 0.15f, 6, new Vector3(sx * (hw + 0.26f), h * 0.5f, k * 3.1f));
+            }
+            AddCone(root.gameObject, "BackButtressL", m.stoneDark, 0.42f, 0.54f, h + 0.15f, 6, new Vector3(-2.1f, h * 0.5f, hd + 0.26f));
+            AddCone(root.gameObject, "BackButtressR", m.stoneDark, 0.42f, 0.54f, h + 0.15f, 6, new Vector3( 2.1f, h * 0.5f, hd + 0.26f));
+
+            // ANITSAL SELÇUKLU TAÇ KAPISI (kademeli oyma taş çerçeve + derin kemerli niş + ahşap çift kanat kapı!)
+            var tk = new GameObject("MonumentalTacKapi").transform;
+            tk.SetParent(root, false); tk.localPosition = new Vector3(0f, 0f, -hd - 0.35f);
+            AddPart(PrimitiveType.Cube, "PortalFrameL",   tk, new Vector3(-1.15f, 2.25f, 0f), new Vector3(0.85f, 4.6f, 1.35f), m.marble);
+            AddPart(PrimitiveType.Cube, "PortalFrameR",   tk, new Vector3( 1.15f, 2.25f, 0f), new Vector3(0.85f, 4.6f, 1.35f), m.marble);
+            AddPart(PrimitiveType.Cube, "PortalHeader",   tk, new Vector3(0f, 3.85f, 0f),     new Vector3(3.15f, 1.45f, 1.38f), m.marble);
+            AddPart(PrimitiveType.Cube, "PortalCornice",  tk, new Vector3(0f, 4.65f, 0f),     new Vector3(3.40f, 0.24f, 1.54f), m.seljukStone);
+            AddPart(PrimitiveType.Cube, "PortalMuqarnas", tk, new Vector3(0f, 2.72f, 0.15f),  new Vector3(1.52f, 0.90f, 0.70f), m.ashlar);
+            AddPart(PrimitiveType.Cube, "PortalOakDoor",  tk, new Vector3(0f, 1.25f, 0.35f),  new Vector3(1.42f, 2.40f, 0.28f), m.wood);
+
+            // Revaklı İç Avlu Kemerleri (Doğu & Batı konaklama odaları + kemerli sütunlu revaklar!)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                AddPart(PrimitiveType.Cube, "ArcadeRoof", root, new Vector3(side * (hw - 1.15f), 2.15f, -1.6f), new Vector3(1.85f, 0.28f, 6.8f), m.seljukStone);
+                for (int pIdx = 0; pIdx < 4; pIdx++)
+                    AddPart(PrimitiveType.Cube, "ArcadePier", root, new Vector3(side * (hw - 1.95f), 1.05f, -4.4f + pIdx * 1.85f), new Vector3(0.32f, 2.05f, 0.32f), m.ashlar);
+            }
+
+            // ORTADA KÖŞK MESCİD (4 taş ayak üzerinde yükseltilmiş sekizgen avlu mescidi + dilimli taş kubbe!)
+            var km = new GameObject("KoskMescid").transform;
+            km.SetParent(root, false); km.localPosition = new Vector3(0f, 0f, -1.75f);
+            for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)
+                AddPart(PrimitiveType.Cube, "MescidPier", km, new Vector3(sx * 0.72f, 0.65f, sz * 0.72f), new Vector3(0.32f, 1.35f, 0.32f), m.ashlar);
+            AddPart(PrimitiveType.Cube, "MescidRoom", km, new Vector3(0f, 1.85f, 0f), new Vector3(1.92f, 1.25f, 1.92f), m.marble);
+            AddRibbedDome(km, new Vector3(0f, 2.48f, 0f), 0.88f, 1.05f, m.ashlar, m.seljukStone, m.marble);
+            AddPart(PrimitiveType.Sphere, "MescidAlem", km, new Vector3(0f, 3.60f, 0f), Vector3.one * 0.16f, m.gold);
+
+            // KAPALI KIŞLIK HAN (arkadaki 3 nefli tonozlu büyük kapalı salon + ortasında fener kubbe!)
+            var wh = new GameObject("WinterHall").transform;
+            wh.SetParent(root, false); wh.localPosition = new Vector3(0f, 0f, 3.05f);
+            AddPart(PrimitiveType.Cube, "WinterHallBase", wh, new Vector3(0f, 1.65f, 0f), new Vector3(w - 0.9f, 3.3f, 4.4f), m.seljukStone);
+            AddPart(PrimitiveType.Cube, "CentralNave",    wh, new Vector3(0f, 3.45f, 0f), new Vector3(2.8f, 0.75f, 4.5f), m.ashlar);
+            AddRibbedDome(wh, new Vector3(0f, 3.80f, 0f), 1.32f, 1.55f, m.ashlar, m.seljukStone, m.marble);
+            AddPart(PrimitiveType.Cube, "WinterDoor",     wh, new Vector3(0f, 1.15f, -2.22f), new Vector3(1.25f, 2.15f, 0.22f), m.wood);
+
+            // İpek Yolu Kervan Atmosferi: Taç Kapı önünde 2 küçük tüccar çadırı ve denk sandıkları!
+            AddCone(root.gameObject, "CaravanTent1", m.tentCream,   0.06f, 0.92f, 0.98f, 4, new Vector3(-3.3f, 0.49f, -hd - 2.3f));
+            AddCone(root.gameObject, "CaravanTent2", m.tentCrimson, 0.06f, 0.82f, 0.88f, 4, new Vector3( 3.1f, 0.44f, -hd - 2.1f));
+            AddPart(PrimitiveType.Cube, "CargoCrates1", root, new Vector3(-2.1f, 0.25f, -hd - 1.5f), new Vector3(0.65f, 0.48f, 0.45f), m.wood);
+            AddPart(PrimitiveType.Cube, "CargoCrates2", root, new Vector3( 2.2f, 0.22f, -hd - 1.4f), new Vector3(0.55f, 0.42f, 0.55f), m.wood);
+        }
+
         public static GameObject CreateBosphorusFortress(string name, bool isRumeli, ArchMaterials m)
         {
             var go = new GameObject(name);
-            go.transform.localScale = Vector3.one * 0.85f;
+            go.transform.localScale = Vector3.one * 0.62f;
             BuildOrganicFortressWalls(go.transform, isRumeli ? 5.6f : 3.8f, isRumeli ? 4.8f : 3.4f, isRumeli ? 2.8f : 2.2f, 6, m.stoneDark, m.ashlar, true, name.GetHashCode(), m.wood);
             if (isRumeli)
             {

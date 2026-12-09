@@ -15,7 +15,7 @@ Shader "Fetih/BannerlordTerrain"
         _DetailRoadN ("2K CC0 Cobblestone Road Normal", 2D) = "bump" {}
         _DetailForest ("2K CC0 Forest Floor Albedo", 2D) = "gray" {}
         _DetailForestN ("2K CC0 Forest Floor Normal", 2D) = "bump" {}
-        _TerrainSize ("Terrain Size (W, H, L, 0)", Vector) = (2600, 40, 1340, 0)
+        _TerrainSize ("Terrain Size (W, H, L, 0)", Vector) = (2960, 40, 2000, 0)
         _MacroNormalStr ("Macro DEM Relief Normal Strength", Range(0.2, 2.5)) = 0.72
         _DetailScale ("Near 2K Detail World Scale", Float) = 0.068
         _DetailAlbedoStr ("2K Full-Color PBR Blend Strength", Range(0.0, 1.0)) = 0.68
@@ -169,11 +169,11 @@ Shader "Fetih/BannerlordTerrain"
                     float ultraSc = _DetailScale * 2.55;
                     float ultraW  = 1.0 - smoothstep(18.0, 95.0, camDist);
 
-                    // Sample ALL 5 real 2K CC0 photographed PBR textures (full color + 2K normal maps!)
+                    // Sample real 2K CC0 PBR textures — rural roads use natural trodden packed-dirt earth (NO cobblestone paving outside cities!)
                     half3 cGrass  = SampleDualColor(TEXTURE2D_ARGS(_DetailGrass,  sampler_DetailGrass),  wp, nearSc, midSc, nearWeight);
                     half3 cForest = SampleDualColor(TEXTURE2D_ARGS(_DetailForest, sampler_DetailForest), wp, nearSc * 1.05, midSc, nearWeight);
                     half3 cEarth  = SampleDualColor(TEXTURE2D_ARGS(_DetailEarth,  sampler_DetailEarth),  wp, nearSc * 0.92, midSc, nearWeight);
-                    half3 cRoad   = SampleDualColor(TEXTURE2D_ARGS(_DetailRoad,   sampler_DetailRoad),   wp, nearSc * 1.65, midSc * 1.4, nearWeight);
+                    half3 cRoad   = cEarth * half3(0.90, 0.82, 0.68);
                     half3 cRock   = SampleTriplanarColor(TEXTURE2D_ARGS(_DetailRock, sampler_DetailRock), IN.positionWS, baseN, nearSc * 0.85);
 
                     // Inject razor-sharp close-up micro-grain when camera zooms low to ground!
@@ -203,9 +203,9 @@ Shader "Fetih/BannerlordTerrain"
                     half3 nForest = SampleDualNormal(TEXTURE2D_ARGS(_DetailForestN, sampler_DetailForestN), wp, nearSc * 1.05, midSc, nearWeight);
                     half3 nRock   = SampleDualNormal(TEXTURE2D_ARGS(_DetailRockN,   sampler_DetailRockN),   wp, nearSc * 0.82, midSc, nearWeight);
                     half3 nEarth  = SampleDualNormal(TEXTURE2D_ARGS(_DetailEarthN,  sampler_DetailEarthN),  wp, nearSc * 0.92, midSc, nearWeight);
-                    half3 nRoad   = SampleDualNormal(TEXTURE2D_ARGS(_DetailRoadN,   sampler_DetailRoadN),   wp, nearSc * 1.55, midSc * 1.4, nearWeight);
+                    half3 nRoad   = nEarth * 0.72;
 
-                    half3 dNorm = nGrass * wGrass + nForest * wForest + nRock * wRock * 1.45 + nEarth * wEarth + nRoad * wRoad * 1.25;
+                    half3 dNorm = nGrass * wGrass + nForest * wForest + nRock * wRock * 1.45 + nEarth * wEarth + nRoad * wRoad * 0.85;
                     float dStr = _DetailNormalStr * detailFade * (0.45 + 0.55 * nearWeight);
                     finalN = normalize(baseN + float3(dNorm.x * dStr, 0.0, dNorm.y * dStr));
                 }

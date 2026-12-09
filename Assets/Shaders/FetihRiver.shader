@@ -97,16 +97,20 @@ Shader "Fetih/RiverWater"
                 }
                 else
                 {
-                    // Gerçek göl / nehir: kıyıya yaklaştıkça sığlaşan turkuaz geçiş + yumuşak kenar!
-                    float shallow = _IsLake > 0.5 ? smoothstep(0.55, 0.92, rad + shoreNoise) : 0.0;
-                    half3 baseCol = lerp(_RiverColor.rgb, half3(0.14, 0.42, 0.44), shallow * 0.55);
-                    col = lerp(baseCol, skyRefl, fres * 0.58);
+                    // Gerçek doğal akarsu & göl: neon mavi değil, derin doğal nehir yeşili-laciverti + kıyı yatağına yumuşak geçiş!
+                    float shallow = _IsLake > 0.5
+                        ? smoothstep(0.55, 0.92, rad + shoreNoise)
+                        : (1.0 - smoothstep(0.0, 0.42, IN.uv.x) * smoothstep(1.0, 0.58, IN.uv.x));
+                    half3 deepCol = _IsLake > 0.5 ? _RiverColor.rgb : half3(0.055, 0.185, 0.215);
+                    half3 bankCol = _IsLake > 0.5 ? half3(0.14, 0.38, 0.40) : half3(0.14, 0.24, 0.21);
+                    half3 baseCol = lerp(deepCol, bankCol, shallow * 0.52);
+                    col = lerp(baseCol, skyRefl, fres * (_IsLake > 0.5 ? 0.56 : 0.48));
                     float nh = saturate(dot(N, normalize(L + V)));
-                    col += mainLight.color * pow(nh, 220.0) * 1.1;
+                    col += mainLight.color * pow(nh, 180.0) * (_IsLake > 0.5 ? 0.95 : 0.65);
 
                     float edge = _IsLake > 0.5
-                        ? 1.0 - smoothstep(0.78, 1.0, rad + shoreNoise)
-                        : smoothstep(0.0, 0.34, IN.uv.x) * smoothstep(1.0, 0.66, IN.uv.x);
+                        ? 1.0 - smoothstep(0.76, 1.0, rad + shoreNoise)
+                        : smoothstep(0.02, 0.38, IN.uv.x) * smoothstep(0.98, 0.62, IN.uv.x);
                     alpha = _RiverColor.a * edge;
                 }
 

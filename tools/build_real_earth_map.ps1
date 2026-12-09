@@ -20,18 +20,18 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
 public class RealEarthMapBaker {
-    // World geographic bounds: Adriatic/Balkans -> Eastern Anatolia (Akkoyunlu/Van/Ararat)
+    // World geographic bounds: Adriatic/Balkans -> Eastern Anatolia + Crimea & Sea of Azov (1432-1475 Fatih Era!)
     public const double LonMin = 19.0;
     public const double LonMax = 44.5;
     public const double LatMin = 34.5;
-    public const double LatMax = 44.5;
+    public const double LatMax = 47.5;
 
-    // Terrarium z=8 grid downloaded: X=[141..160] (20), Y=[92..102] (11)
+    // Terrarium z=8 grid downloaded: X=[141..160] (20), Y=[89..102] (14)
     const int Z = 8;
     const int TileXMin = 141, TileXMax = 160;
-    const int TileYMin = 92,  TileYMax = 102;
+    const int TileYMin = 89,  TileYMax = 102;
     const int GridW = (TileXMax - TileXMin + 1) * 256; // 5120
-    const int GridH = (TileYMax - TileYMin + 1) * 256; // 2816
+    const int GridH = (TileYMax - TileYMin + 1) * 256; // 3584
 
     static float Clamp01(float v) { return v < 0f ? 0f : (v > 1f ? 1f : v); }
     static float Smooth(float t) { t = Clamp01(t); return t * t * (3f - 2f * t); }
@@ -104,11 +104,14 @@ public class RealEarthMapBaker {
         new[]{ new[]{38.73,35.48}, new[]{37.58,36.94}, new[]{38.35,38.31}, new[]{38.70,39.25}, new[]{37.91,40.23}, new[]{37.31,40.74} },
         new[]{ new[]{39.75,39.49}, new[]{38.70,39.25} },
         new[]{ new[]{37.91,40.23}, new[]{38.40,42.10}, new[]{38.50,43.37} },
+        // Kırım & Kuzey Karadeniz Toprak Kervan Yolları (Varna -> Akkerman -> Orkapı -> Bahçesaray -> Kefe -> Kerç -> Azak!)
+        new[]{ new[]{43.21,27.91}, new[]{44.20,28.55}, new[]{45.25,28.95}, new[]{46.20,30.35}, new[]{46.65,32.60}, new[]{46.15,33.68}, new[]{45.19,33.36}, new[]{44.76,33.86}, new[]{45.03,35.38}, new[]{45.35,36.47} },
+        new[]{ new[]{46.15,33.68}, new[]{46.85,35.40}, new[]{47.10,37.55}, new[]{47.10,39.42} },
     };
 
-    // Major real rivers (lat, lon polylines for bank greening & valley highlight)
+    // Major real rivers (lat, lon polylines for riverbed carving & lush riparian banks)
     static readonly double[][][] RIVERS_LL = new double[][][] {
-        new[]{ new[]{44.50,21.20}, new[]{44.65,22.55}, new[]{43.98,22.88}, new[]{43.75,24.40}, new[]{43.88,26.00}, new[]{44.20,27.60}, new[]{44.50,28.10} }, // Tuna (Danube)
+        new[]{ new[]{44.65,21.20}, new[]{44.65,22.55}, new[]{43.98,22.88}, new[]{43.75,24.40}, new[]{43.88,26.00}, new[]{44.20,27.60}, new[]{45.22,28.85}, new[]{45.25,29.65} }, // Tuna (Danube -> Delta!)
         new[]{ new[]{42.20,23.90}, new[]{42.14,24.75}, new[]{41.98,25.60}, new[]{41.68,26.56}, new[]{41.20,26.40}, new[]{40.72,26.05} }, // Meriç
         new[]{ new[]{42.60,26.25}, new[]{42.15,26.55}, new[]{41.68,26.56} }, // Tunca
         new[]{ new[]{42.00,21.43}, new[]{41.45,22.15}, new[]{41.00,22.52}, new[]{40.52,22.72} }, // Vardar
@@ -121,21 +124,25 @@ public class RealEarthMapBaker {
         new[]{ new[]{38.10,29.85}, new[]{37.88,28.80}, new[]{37.82,27.80}, new[]{37.55,27.20} }, // Büyük Menderes
         new[]{ new[]{38.10,35.60}, new[]{37.45,35.45}, new[]{37.00,35.32}, new[]{36.73,34.88} }, // Seyhan
         new[]{ new[]{38.20,37.20}, new[]{37.58,36.85}, new[]{37.02,35.82}, new[]{36.57,35.55} }, // Ceyhan
-        new[]{ new[]{39.95,41.10}, new[]{39.75,39.49}, new[]{39.25,38.55}, new[]{38.75,38.75}, new[]{37.90,38.90}, new[]{37.15,37.98}, new[]{36.45,38.12}, new[]{35.85,38.60}, new[]{34.80,40.40} }, // Fırat (Euphrates)
+        new[]{ new[]{39.95,41.10}, new[]{39.75,39.49}, new[]{39.25,38.55}, new[]{38.75,38.75}, new[]{37.90,38.90}, new[]{37.15,37.98}, new[]{36.45,38.12}, new[]{35.85,38.60}, new[]{34.80,40.40} }, // Fırat
         new[]{ new[]{39.65,43.10}, new[]{39.10,41.95}, new[]{38.80,40.50}, new[]{38.75,39.20} }, // Murat Nehri
-        new[]{ new[]{38.35,39.75}, new[]{37.91,40.25}, new[]{37.75,41.15}, new[]{37.33,42.18}, new[]{36.70,42.85}, new[]{35.60,43.25} }, // Dicle (Tigris)
+        new[]{ new[]{38.35,39.75}, new[]{37.91,40.25}, new[]{37.75,41.15}, new[]{37.33,42.18}, new[]{36.70,42.85}, new[]{35.60,43.25} }, // Dicle
         new[]{ new[]{39.55,41.55}, new[]{40.05,42.80}, new[]{40.12,44.20} }, // Aras
+        new[]{ new[]{47.45,29.15}, new[]{46.85,29.65}, new[]{46.30,30.28} }, // Dinyester (Akkerman!)
+        new[]{ new[]{47.45,34.85}, new[]{46.95,33.65}, new[]{46.60,32.55} }, // Dinyeper (Özü!)
+        new[]{ new[]{47.45,40.80}, new[]{47.22,39.75}, new[]{47.12,39.32} }, // Don (Azak!)
     };
 
-    // Major 1432 Cities for Bannerlord-style surrounding farmland patchwork (lat, lon, farmRadiusDeg)
+    // Major 1432-1475 Cities for Bannerlord-style surrounding farmland patchwork (lat, lon, farmRadiusDeg)
     static readonly double[][] FARM_CENTERS_LL = new double[][] {
-        new[]{41.01,28.94,0.24}, new[]{41.72,26.74,0.34}, new[]{40.19,29.06,0.32}, new[]{40.64,22.94,0.28},
+        new[]{41.00,28.88,0.22}, new[]{41.72,26.74,0.34}, new[]{40.19,29.06,0.32}, new[]{40.64,22.94,0.28},
         new[]{42.14,24.75,0.28}, new[]{42.70,23.32,0.26}, new[]{43.32,21.90,0.26}, new[]{41.99,21.43,0.24},
         new[]{39.93,32.86,0.34}, new[]{37.87,32.49,0.38}, new[]{38.73,35.48,0.30}, new[]{40.65,35.83,0.26},
         new[]{39.75,37.02,0.26}, new[]{38.62,27.43,0.30}, new[]{38.42,27.13,0.24}, new[]{37.00,35.32,0.36},
-        new[]{37.58,36.94,0.24}, new[]{36.20,37.13,0.34}, new[]{37.91,40.04,0.34}, new[]{39.75,39.49,0.26},
+        new[]{37.58,36.94,0.24}, new[]{36.20,37.13,0.34}, new[]{37.84,39.96,0.34}, new[]{39.75,39.49,0.26},
         new[]{39.90,41.27,0.26}, new[]{38.70,39.25,0.24}, new[]{38.50,43.58,0.22}, new[]{41.00,39.73,0.22},
         new[]{41.39,33.78,0.24}, new[]{39.42,29.98,0.26}, new[]{36.90,30.71,0.24}, new[]{37.98,23.73,0.22},
+        new[]{44.76,33.86,0.28}, new[]{45.03,35.38,0.24}, new[]{46.20,30.35,0.26}, new[]{47.10,39.42,0.26},
     };
 
     // Real Major Lakes: (lat, lon, rxDegLon, ryDegLat, isSaltLake)
@@ -281,12 +288,29 @@ public class RealEarthMapBaker {
                 }
             }
         };
-        // Bosphorus (İstanbul Boğazı)
-        carveStraitLL(new[]{ new[]{41.00,29.01}, new[]{41.06,29.05}, new[]{41.13,29.07}, new[]{41.22,29.12} }, 0.036);
-        // Golden Horn (Haliç)
-        carveStraitLL(new[]{ new[]{41.018,28.985}, new[]{41.032,28.958}, new[]{41.050,28.940} }, 0.022);
+        // Reinforce solid dry European Historic Peninsula (Fatih / Sarayburnu) so Konstantiniyye sits unmistakably on its iconic triangular headland!
+        for (int y = 0; y < H; y++) {
+            double lat = LatMax - ((double)y / (H - 1)) * (LatMax - LatMin);
+            if (lat < 40.94 || lat > 41.08) continue;
+            for (int x = 0; x < W; x++) {
+                double lon = LonMin + ((double)x / (W - 1)) * (LonMax - LonMin);
+                if (lon < 28.60 || lon > 29.00) continue;
+                double dPen = Math.Sqrt(Math.Pow((lon - 28.80) / 0.195, 2.0) + Math.Pow((lat - 41.012) / 0.058, 2.0));
+                if (dPen < 1.0) {
+                    float tP = Smooth(1f - (float)dPen);
+                    float targetElev = 85f * tP + 25f;
+                    if (meters[y * W + x] < targetElev) meters[y * W + x] = targetElev;
+                }
+            }
+        }
+        // Bosphorus (İstanbul Boğazı — net, açık boğaz kanalı!)
+        carveStraitLL(new[]{ new[]{40.94,29.030}, new[]{41.05,29.055}, new[]{41.15,29.085}, new[]{41.25,29.135} }, 0.044);
+        // Golden Horn (Haliç — Tarihi Yarımada ile Galata'yı kesin ayıran masmavi koy!)
+        carveStraitLL(new[]{ new[]{41.068,29.025}, new[]{41.085,28.945}, new[]{41.102,28.880} }, 0.025);
         // Dardanelles (Çanakkale Boğazı)
         carveStraitLL(new[]{ new[]{40.02,26.18}, new[]{40.14,26.39}, new[]{40.32,26.62}, new[]{40.42,26.75} }, 0.042);
+        // Kerch Strait (Kerç Boğazı — Kırım ile Azak Denizi geçidi!)
+        carveStraitLL(new[]{ new[]{45.06,36.52}, new[]{45.28,36.60}, new[]{45.48,36.67} }, 0.044);
 
         // Compute soft lake mask + river mask + road mask on (W x H)
         float[] lakeMask = new float[W * H];
@@ -360,7 +384,7 @@ public class RealEarthMapBaker {
                         float wx = (float)lon + (Noise(x * 0.04f + 7f, y * 0.04f) - 0.5f) * 0.09f;
                         float wy = (float)lat + (Noise(x * 0.04f + 31f, y * 0.04f + 5f) - 0.5f) * 0.09f;
                         float d = SegDist(wx, wy, (float)lon0, (float)lat0, (float)lon1, (float)lat1);
-                        float v = Smooth(1f - d / 0.045f);
+                        float v = Smooth(1f - d / 0.026f);
                         if (v > roadMask[idx]) roadMask[idx] = v;
                     }
                 }
@@ -433,6 +457,19 @@ public class RealEarthMapBaker {
                 }
             }
         }
+
+        // 2d) Carve gentle natural river valleys/beds into unityY so rivers sit INSIDE natural channels (NEVER float on hilltops!)
+        Parallel.For(0, H, y => {
+            int row = y * W;
+            for (int x = 0; x < W; x++) {
+                int i = row + x;
+                float rv = riverMask[i];
+                if (rv > 0.05f && meters[i] > 0f && lakeMask[i] < 0.25f) {
+                    float carve = Smooth((rv - 0.05f) / 0.85f) * 0.62f;
+                    unityY[i] = Math.Max(SeaLevelY + 0.18f, unityY[i] - carve);
+                }
+            }
+        });
 
         Func<float[], float, float, float> SampleGrid = (arr, fx, fy) => {
             fx = Math.Max(0f, Math.Min(W - 1.001f, fx));
@@ -643,12 +680,20 @@ public class RealEarthMapBaker {
                             b = Lerp(b, 0.29f, lb * 0.75f);
                         }
 
-                        // Subtle Roman / Ottoman imperial road tint
-                        if (rd > 0.25f && slope < 0.35f) {
-                            float rT = Smooth((rd - 0.25f) / 0.45f) * 0.55f;
-                            r = Lerp(r, 0.50f, rT);
-                            g = Lerp(g, 0.44f, rT);
-                            b = Lerp(b, 0.33f, rT);
+                        // Subtle natural riparian riverbed green & damp silt along rivers!
+                        if (rv > 0.18f && lk < 0.3f) {
+                            float ripT = Smooth((rv - 0.18f) / 0.55f);
+                            r = Lerp(r, 0.22f, ripT * 0.42f);
+                            g = Lerp(g, 0.34f, ripT * 0.44f);
+                            b = Lerp(b, 0.18f, ripT * 0.38f);
+                        }
+
+                        // Subtle trodden packed-dirt country road trail (NO stone paving!)
+                        if (rd > 0.32f && slope < 0.32f) {
+                            float rT = Smooth((rd - 0.32f) / 0.52f) * 0.46f;
+                            r = Lerp(r, 0.46f, rT);
+                            g = Lerp(g, 0.39f, rT);
+                            b = Lerp(b, 0.27f, rT);
                         }
 
                         // Apply natural DEM valley ambient occlusion!
