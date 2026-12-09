@@ -1,0 +1,18 @@
+newmtl MI_Plaster
+Kd 0.85 0.80 0.72
+newmtl MI_UnevenBrick
+Kd 0.78 0.74 0.68
+newmtl MI_Brick
+Kd 0.76 0.56 0.48
+newmtl MI_WoodTrim
+Kd 0.42 0.30 0.20
+newmtl MI_WoodTrim_Wear
+Kd 0.38 0.28 0.19
+newmtl MI_RoundTiles
+Kd 0.68 0.34 0.24
+newmtl MI_RockTrim
+Kd 0.72 0.70 0.66
+newmtl MI_MetalOrnaments
+Kd 0.28 0.30 0.32
+newmtl MI_WindowGlass
+Kd 0.25 0.20 0.14

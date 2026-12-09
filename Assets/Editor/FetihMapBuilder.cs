@@ -345,7 +345,7 @@ namespace Fetih.EditorTools
                 }
             }
 
-            // Real Poly Haven 3D model textures (cliffs, rocks, ship, pier)
+            // Real Poly Haven 3D model textures (cliffs, rocks, ship, pier, modular_fort)
             if (Directory.Exists("Assets/Models/PolyHaven"))
             {
                 foreach (var f in Directory.GetFiles("Assets/Models/PolyHaven", "*.*", SearchOption.AllDirectories))
@@ -374,6 +374,9 @@ namespace Fetih.EditorTools
                     mti.SaveAndReimport();
                 }
             }
+
+            // Real CC0 Quaternius Medieval Village MegaKit PBR textures & OBJ models!
+            FetihMedievalKit.ConfigureTextures();
         }
 
         private static void SetTex(string path, TextureImporterType type, bool srgb, TextureWrapMode wrap, int maxSize, bool readable, bool uncompressed)
@@ -1109,7 +1112,7 @@ namespace Fetih.EditorTools
                 var toRemove = new List<GameObject>();
                 foreach (Transform r in citiesRoot.GetComponentsInChildren<Transform>())
                 {
-                    if (r.name != "MedievalHouse" && r.name != "MarketTent") continue;
+                    if (r.name != "MedievalHouse" && r.name != "MarketTent" && r.name != "MedievalProp") continue;
                     Vector3 wp = r.position;
                     if (terrain.SampleHeight(wp) < CampaignData.SeaLevelY + 0.45f || IsPointInAnyLake(wp, 1.2f) || IsPointNearRiver(wp, 4.8f))
                         toRemove.Add(r.gameObject);
